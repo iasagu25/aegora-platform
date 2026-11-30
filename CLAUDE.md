@@ -64,6 +64,15 @@ Estrategia completa en `docs/VERSIONADO.md`; cortar y desplegar un release, en
   compartido: `aegora-postgres`. BD por tenant: `directus_<tenant>` (que usa también el
   Booking API) y `n8n_<tenant>`. `demo` conserva además un `booking_<tenant>` vacío de
   antes de Booking V1 (ver "Ojo con `booking_<tenant>`").
+- **Una web AJENA a Aegora comparte el VPS y el Caddy** (30/nov/2026): `nomedalavidakids.com`,
+  contenedor `nmdlvk-web` (repo en `~aegora/nmdlvk-web`, rama `astro-migration`, sin puertos
+  publicados, en la red `aegora_proxy`, `--memory 128m`). Su sitio es
+  `/opt/aegora/data/caddy/sites/externo-nomedalavidakids.caddy`, fuera de Git **a propósito**
+  (no es de la plataforma): está en la carpeta de los tenants pero **no es un tenant, no se
+  borra**. Los scripts de tenants solo tocan `<tenant>.caddy`, así que no la pisan. Un
+  proxy de Caddy a `127.0.0.1:<puerto>` NO llega al host: Caddy corre en un contenedor, y lo
+  ajeno se conecta como los tenants, por la red y por nombre. Lo mantiene otra sesión, con su
+  propio repo.
 
 ## Directus — quirks descubiertos (verificados, no asumir lo contrario)
 - Apply schema: `directus/apply-schema.sh --tenant TENANT [--apply]` (sin
