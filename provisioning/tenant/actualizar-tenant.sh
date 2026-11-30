@@ -289,10 +289,12 @@ fi
 printf '              (detalle: %s)\n' "$LOG_ESQUEMA"
 printf '  booking     %s\n' "$(grep -E '^Ref:' "$LOG_BOOKING" | sed 's/^Ref: *//' || echo '?')"
 printf '  workflows   render completo'
-if grep -q 'INCOMPLETO' "$LOG_WORKFLOWS"; then
+# "NO ENCONTRADO" cuenta igual que "INCOMPLETO": jca salió el 27/nov con "secretos completos"
+# sin tener siquiera secrets/whatsapp.env, porque solo se buscaba la segunda palabra.
+if grep -qE 'INCOMPLETO|NO ENCONTRADO' "$LOG_WORKFLOWS"; then
   printf '\n'
-  grep 'INCOMPLETO' "$LOG_WORKFLOWS" | sed 's/^/      /'
-  AVISOS+=("Secretos INCOMPLETOS en el render de workflows (arriba). Si el tenant usa ese canal, no va a funcionar.")
+  grep -E 'INCOMPLETO|NO ENCONTRADO' "$LOG_WORKFLOWS" | sed 's/^ */      /'
+  AVISOS+=("Secretos que faltan o están incompletos en el render de workflows (arriba). Si el tenant usa ese canal, no va a funcionar.")
 else
   printf ', secretos de WhatsApp y Retell completos\n'
 fi
