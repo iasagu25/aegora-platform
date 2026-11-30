@@ -54,7 +54,8 @@ Estrategia completa en `docs/VERSIONADO.md`; cortar y desplegar un release, en
 ## Infraestructura
 - VPS: `vm7423` (LumaDock), IP `185.200.244.81`, usuario `aegora`, EPYC VPS.P5.
 - Repo en VPS: `/opt/aegora/platform`. Tenants en `/opt/aegora/tenants/<tenant>`.
-- Tenants activos: `demo` (demos a clientes), `dev` (desarrollo), `jca` (primer cliente, 13/oct)
+- Tenants activos: `demo` (demos a clientes), `dev` (desarrollo), `jca` (primer cliente, 13/oct;
+  WhatsApp con su propio número y WABA desde el 30/nov/2026)
   y `ops` (la operación de Aegora, `ops.aegora.es`, creado el 22/oct/2026 con clave S3 propia;
   de momento solo recibe las reservas de demo de la web). `aegora-internal` se borró el
   20/sep/2026. Ver "Tres tenants con alcances separados". El id `aegora` está reservado, no
@@ -292,7 +293,8 @@ Orden de sospechas cuando no hay huecos y "debería haberlos" (16/sep/2026: fue 
   por canal (`n8n/WHATSAPP.md` documenta el setup de Meta).
   Pendiente de decidir: multi-tenant vía Embedded Signup (cada negocio
   conecta su número bajo su Meta Business y su billing) vs. un WABA propio
-  por ahora — de momento un único WABA para `demo`.
+  por ahora. Hoy cada tenant con WhatsApp tiene su WABA, dado de alta a mano en los paneles
+  de Meta (`dev`, `demo`, `ops` y, desde el 30/nov/2026, `jca`).
 - `conversation_sessions` (Directus) guarda SOLO estado operativo; la
   conversación vive en `Postgres Chat Memory` del Core (`n8n_<tenant>`).
   Entry es dueño de `canal` + `session_key`; `sessionID` del Core === `session_key`.
@@ -1354,7 +1356,7 @@ aprobadas: es el mismo fallo que las tools que no existían.
 `ops` apuntaba al WABA de pruebas de Meta (el del `+1 555` que usa `dev`): las plantillas se
 creaban ahí, salían `APPROVED` en el listado y cada envío desde el número real de Aegora fallaba
 con `(#132001) Template name does not exist in the translation`. Cada tenant tiene su WABA:
-`dev` el de pruebas, `ops` el de Aegora, `demo` el suyo; `jca` aún ninguno. Ahora
+`dev` el de pruebas, `ops` el de Aegora, `demo` el suyo y `jca` el suyo (30/nov/2026). Ahora
 `whatsapp-templates.sh` comprueba que `WHATSAPP_PHONE_NUMBER_ID` sea de ese WABA y lo dice en
 el PLAN (`OK` / `AJENO`). El WABA ID solo lo usa ese script: cambiarlo no pide render.
 
@@ -1595,6 +1597,15 @@ El primer cliente de pago (`jca`, `jca.aegora.es`, JCA Audiconsult) fijó el ord
    provisional si aún no hay número: el render exige que existan todas) y
    **`actualizar-tenant.sh --tenant X --apply`**, que completa todo lo demás (configure-*,
    booking, workflows) y deja el tenant registrado en el release del checkout.
+7. **WhatsApp, cuando el cliente tenga número** (`jca`: 30/nov/2026, a la primera, con este
+   orden; detalle en `n8n/WHATSAPP.md`): token de usuario del sistema con la app Y el WABA
+   asignados -> `secrets/whatsapp.env` (root, 600, los cinco `WHATSAPP_*`) -> credencial
+   `WhatsApp` de n8n con el token de verdad -> `render-workflows.sh` **sobre el tag** (el PLAN
+   tiene que decir `se rellenan desde`) -> **solo entonces** el webhook en Meta (`messages`, y
+   `smb_message_echoes` si hay coexistencia): Meta verifica contra el adapter ya renderizado
+   -> `subscribed_apps` -> `whatsapp-templates.sh` (`OK`, no `AJENO`) -> mensaje de prueba.
+   Hasta el 30/nov el PLAN de `actualizar-tenant.sh` decía "secretos completos" en un tenant
+   **sin** `whatsapp.env`: solo avisaba de los incompletos, no de los que no existen.
 
 Lo que salió por ser el primer tenant creado en semanas: `create-tenant.sh` no exportaba
 `TENANT_SECRETS_DIR`, que usa la plantilla del manifiesto de backup desde el 20/sep, y
