@@ -893,8 +893,11 @@ hizo falta nada de eso.** Ese requisito es para dar de alta números de OTROS ne
 nuestra app. Cuando toque con un cliente, se prueba primero y no se da por bueno lo que
 digan esas guías.
 
-Abierto todavía: en el caso de un cliente, en qué portfolio va su número (el suyo o el de
-Aegora) y quién paga los mensajes a Meta.
+**Con un cliente, decidido con `jca` (30/nov/2026): todo va en SU casa.** Su número en **su
+portfolio comercial**, con **su método de pago** (los mensajes a Meta los paga él) y **su
+propia app de Meta** para el webhook. Aegora no pone nada suyo en medio: si el cliente se va,
+se lleva el número sin migraciones, y el coste de Meta no pasa por nuestra factura. Lo que
+queda en nuestro lado son los secretos en `secrets/whatsapp.env` del tenant.
 
 ### Lucía calla 10 minutos cuando alguien contesta desde el móvil (24/nov/2026, sin probar)
 Lo que alguien del negocio escribe desde la app le llega a la API como **eco** (campo
@@ -1598,7 +1601,8 @@ El primer cliente de pago (`jca`, `jca.aegora.es`, JCA Audiconsult) fijó el ord
    **`actualizar-tenant.sh --tenant X --apply`**, que completa todo lo demás (configure-*,
    booking, workflows) y deja el tenant registrado en el release del checkout.
 7. **WhatsApp, cuando el cliente tenga número** (`jca`: 30/nov/2026, a la primera, con este
-   orden; detalle en `n8n/WHATSAPP.md`): token de usuario del sistema con la app Y el WABA
+   orden; detalle en `n8n/WHATSAPP.md`). Portfolio, método de pago y app de Meta son del
+   cliente (ver "Coexistencia"). Token de usuario del sistema con la app Y el WABA
    asignados -> `secrets/whatsapp.env` (root, 600, los cinco `WHATSAPP_*`) -> credencial
    `WhatsApp` de n8n con el token de verdad -> `render-workflows.sh` **sobre el tag** (el PLAN
    tiene que decir `se rellenan desde`) -> **solo entonces** el webhook en Meta (`messages`, y
