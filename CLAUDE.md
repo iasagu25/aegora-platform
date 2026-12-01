@@ -1423,6 +1423,13 @@ esperar** (ni el turno del chat ni una llamada pagan el envío), y manda la plan
   interruptor que el resumen (`employees.whatsapp_notifications` + activo + teléfono): no
   hay ajuste nuevo. Mejor uno de más que nadie.
 - **El resumen de las 8:00 cuenta ahora también las tareas sin asignar**, para todos.
+- **Con UN solo empleado activo, toda tarea nueva es suya** (1/dic/2026): un trigger
+  `BEFORE INSERT` (`directus/sql/tasks-asignar-unico-empleado.sql`) rellena `assignee_id`
+  y `assigned_at` si llegan vacíos, venga la tarea de Lucía, de la voz o del panel. Con
+  cero o con varios no hace nada: elegir entre varios es una decisión, no un valor por
+  defecto. Solo en el alta (desasignarla después se respeta), aunque cada `apply-schema`
+  asigna también las `pending` que sigan sin nadie. Al contratar a un segundo empleado,
+  las tareas ya creadas se quedan con el primero.
 - Vale para WhatsApp, webchat y voz (el despachador llama a la misma tool). El Core v1 no
   avisa: crea las tareas por 19 directamente.
 - `Code · Salida` tiene que seguir siendo **el último nodo** de la tool: lo que devuelve es
