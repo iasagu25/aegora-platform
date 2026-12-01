@@ -1,0 +1,340 @@
+{
+  "_nota": [
+    "Remoto S.L. (Murcia, motos) para el tenant `demo` (1/dic/2026). Se carga con",
+    "directus/seed/load-seed.sh --tenant demo --set remoto, después de vaciar el tenant con",
+    "reset-tenant-data.sh. Datos sacados de remotosl.com (KB de trabajo del 1/dic/2026).",
+    "",
+    "La web NO publica equipo, servicios del taller, horario por punto ni precios. Por eso:",
+    "- dos recursos por ÁREA (taller y concesionario), sin personas: Lucía no dirá 'te atenderá X';",
+    "- solo dos servicios reservables, los que la web deja suponer: entregar la moto en el taller",
+    "  y una visita con un comercial. Duraciones PROVISIONALES (30 min);",
+    "- horario PROVISIONAL = el de atención al cliente de la web (L-V 9:00-13:30 y 16:30-20:00,",
+    "  S 10:00-14:00) para los dos, igual en la KB y en availability_rules: si se corrige, en los dos;",
+    "- correo para clientes: gestion@remotosl.com (la web tiene dos; propuesta de la KB);",
+    "- lo que la web no confirma NO está en la KB: Lucía no lo afirma y deja una nota."
+  ],
+  "locations": [
+    {
+      "_ref": "concesionario",
+      "name": "Remoto · Concesionario y exposición",
+      "address": "C/ Pío XII, 64, Barrio del Progreso\n30012 Murcia",
+      "phone": "+34 968 25 17 15",
+      "email": "gestion@remotosl.com",
+      "timezone": "Europe/Madrid",
+      "active": true
+    },
+    {
+      "_ref": "boutique",
+      "name": "Remoto · Boutique",
+      "address": "C/ Carril de los Mancheños, 25, Ronda Sur\n30012 Murcia",
+      "phone": "+34 968 25 17 15",
+      "email": "gestion@remotosl.com",
+      "timezone": "Europe/Madrid",
+      "active": true
+    },
+    {
+      "_ref": "taller",
+      "name": "Remoto · Taller",
+      "address": "C/ Carril del Garre, 35, Santiago el Mayor\n30012 Murcia",
+      "phone": "+34 968 25 17 15",
+      "email": "gestion@remotosl.com",
+      "timezone": "Europe/Madrid",
+      "active": true
+    },
+    {
+      "_ref": "recambios",
+      "name": "Remoto · Recambios",
+      "address": "C/ Carril del Garre, 33, Santiago el Mayor\n30012 Murcia",
+      "phone": "+34 968 25 17 15",
+      "email": "gestion@remotosl.com",
+      "timezone": "Europe/Madrid",
+      "active": true
+    }
+  ],
+  "resources": [
+    {
+      "_ref": "r_taller",
+      "name": "Taller",
+      "resource_type": "generic",
+      "location_id": "@taller",
+      "capacity": 1,
+      "active": true
+    },
+    {
+      "_ref": "r_comercial",
+      "name": "Concesionario",
+      "resource_type": "generic",
+      "location_id": "@concesionario",
+      "capacity": 1,
+      "active": true
+    }
+  ],
+  "services": [
+    {
+      "_ref": "s_taller",
+      "name": "Cita de taller",
+      "duration_minutes": 30,
+      "description": "Traer la moto al taller (C/ Carril del Garre, 35) para revisión, mantenimiento o una avería. En la cita se ve la moto y se da el presupuesto.",
+      "booking_mode": "fixed_duration",
+      "minimum_notice_minutes": 120,
+      "maximum_booking_days": 60,
+      "requires_confirmation": false,
+      "active": true,
+      "buffer_before_minutes": 0,
+      "buffer_after_minutes": 0
+    },
+    {
+      "_ref": "s_visita",
+      "name": "Visita al concesionario",
+      "duration_minutes": 30,
+      "description": "Ver motos o ATV/UTV en la exposición (C/ Pío XII, 64) con un comercial que te asesora.",
+      "booking_mode": "fixed_duration",
+      "minimum_notice_minutes": 120,
+      "maximum_booking_days": 60,
+      "requires_confirmation": false,
+      "active": true,
+      "buffer_before_minutes": 0,
+      "buffer_after_minutes": 0
+    }
+  ],
+  "service_resources": [
+    {
+      "service_id": "@s_taller",
+      "resource_id": "@r_taller"
+    },
+    {
+      "service_id": "@s_visita",
+      "resource_id": "@r_comercial"
+    }
+  ],
+  "availability_rules": [
+    {
+      "resource_id": "@r_taller",
+      "day_of_week": 1,
+      "start_time": "09:00:00",
+      "end_time": "13:30:00",
+      "active": true
+    },
+    {
+      "resource_id": "@r_taller",
+      "day_of_week": 1,
+      "start_time": "16:30:00",
+      "end_time": "20:00:00",
+      "active": true
+    },
+    {
+      "resource_id": "@r_taller",
+      "day_of_week": 2,
+      "start_time": "09:00:00",
+      "end_time": "13:30:00",
+      "active": true
+    },
+    {
+      "resource_id": "@r_taller",
+      "day_of_week": 2,
+      "start_time": "16:30:00",
+      "end_time": "20:00:00",
+      "active": true
+    },
+    {
+      "resource_id": "@r_taller",
+      "day_of_week": 3,
+      "start_time": "09:00:00",
+      "end_time": "13:30:00",
+      "active": true
+    },
+    {
+      "resource_id": "@r_taller",
+      "day_of_week": 3,
+      "start_time": "16:30:00",
+      "end_time": "20:00:00",
+      "active": true
+    },
+    {
+      "resource_id": "@r_taller",
+      "day_of_week": 4,
+      "start_time": "09:00:00",
+      "end_time": "13:30:00",
+      "active": true
+    },
+    {
+      "resource_id": "@r_taller",
+      "day_of_week": 4,
+      "start_time": "16:30:00",
+      "end_time": "20:00:00",
+      "active": true
+    },
+    {
+      "resource_id": "@r_taller",
+      "day_of_week": 5,
+      "start_time": "09:00:00",
+      "end_time": "13:30:00",
+      "active": true
+    },
+    {
+      "resource_id": "@r_taller",
+      "day_of_week": 5,
+      "start_time": "16:30:00",
+      "end_time": "20:00:00",
+      "active": true
+    },
+    {
+      "resource_id": "@r_taller",
+      "day_of_week": 6,
+      "start_time": "10:00:00",
+      "end_time": "14:00:00",
+      "active": true
+    },
+    {
+      "resource_id": "@r_comercial",
+      "day_of_week": 1,
+      "start_time": "09:00:00",
+      "end_time": "13:30:00",
+      "active": true
+    },
+    {
+      "resource_id": "@r_comercial",
+      "day_of_week": 1,
+      "start_time": "16:30:00",
+      "end_time": "20:00:00",
+      "active": true
+    },
+    {
+      "resource_id": "@r_comercial",
+      "day_of_week": 2,
+      "start_time": "09:00:00",
+      "end_time": "13:30:00",
+      "active": true
+    },
+    {
+      "resource_id": "@r_comercial",
+      "day_of_week": 2,
+      "start_time": "16:30:00",
+      "end_time": "20:00:00",
+      "active": true
+    },
+    {
+      "resource_id": "@r_comercial",
+      "day_of_week": 3,
+      "start_time": "09:00:00",
+      "end_time": "13:30:00",
+      "active": true
+    },
+    {
+      "resource_id": "@r_comercial",
+      "day_of_week": 3,
+      "start_time": "16:30:00",
+      "end_time": "20:00:00",
+      "active": true
+    },
+    {
+      "resource_id": "@r_comercial",
+      "day_of_week": 4,
+      "start_time": "09:00:00",
+      "end_time": "13:30:00",
+      "active": true
+    },
+    {
+      "resource_id": "@r_comercial",
+      "day_of_week": 4,
+      "start_time": "16:30:00",
+      "end_time": "20:00:00",
+      "active": true
+    },
+    {
+      "resource_id": "@r_comercial",
+      "day_of_week": 5,
+      "start_time": "09:00:00",
+      "end_time": "13:30:00",
+      "active": true
+    },
+    {
+      "resource_id": "@r_comercial",
+      "day_of_week": 5,
+      "start_time": "16:30:00",
+      "end_time": "20:00:00",
+      "active": true
+    },
+    {
+      "resource_id": "@r_comercial",
+      "day_of_week": 6,
+      "start_time": "10:00:00",
+      "end_time": "14:00:00",
+      "active": true
+    }
+  ],
+  "knowledge": [
+    {
+      "sort": 1,
+      "active": true,
+      "title": "Quiénes somos",
+      "body": "Somos Remoto S.L., una empresa de Murcia dedicada a las motos desde 1975. Vendemos motos y ATV/UTV, ropa y equipamiento para el motorista, recambios y accesorios, y tenemos taller propio.\n\n- Marcas de motos que distribuimos: CFMoto, Mitt, Leonart, Bajaj y Ajp.\n- Marcas de ATV/UTV: Mitt ATV y CFMoto ATV/UTV.\n- Tienda online: https://www.remotosl.com/shop\n- Redes: Facebook (https://www.facebook.com/remoto.limitada), Instagram (https://www.instagram.com/remotomurcia/) y YouTube (https://www.youtube.com/@remotomurcia7476)."
+    },
+    {
+      "sort": 2,
+      "active": true,
+      "title": "Dónde estamos y cómo contactar",
+      "body": "Tenemos cuatro puntos en Murcia, todos en el código postal 30012. **Antes de dar una dirección, pregunta qué necesita** (ver motos, comprar ropa o un casco, llevar la moto al taller o un recambio) y da solo la que corresponde:\n\n- **Concesionario y exposición** (motos y ATV/UTV): C/ Pío XII, 64, Barrio del Progreso.\n- **Boutique** (ropa, cascos y equipamiento): C/ Carril de los Mancheños, 25, Ronda Sur.\n- **Taller**: C/ Carril del Garre, 35, Santiago el Mayor.\n- **Recambios**: C/ Carril del Garre, 33, Santiago el Mayor, al lado del taller.\n\nTeléfono: 968 25 17 15. Correo de atención al cliente: gestion@remotosl.com. También hay un formulario de contacto en https://www.remotosl.com/contact\n\nNo tenemos confirmados un teléfono propio de cada punto ni información de aparcamiento: si lo preguntan, deja una nota para que se lo confirme el equipo."
+    },
+    {
+      "sort": 3,
+      "active": true,
+      "title": "Horario de atención",
+      "body": "El horario de atención al cliente es:\n\n- Lunes a viernes: de 9:00 a 13:30 y de 16:30 a 20:00.\n- Sábados: de 10:00 a 14:00.\n- Domingos: cerrado.\n\nEs el horario de atención al cliente. Si preguntan por el horario de un punto concreto (taller, boutique, recambios o concesionario), da este y ofrece dejar una nota para confirmarlo. Festivos y vacaciones: no los tenemos publicados, deja una nota."
+    },
+    {
+      "sort": 4,
+      "active": true,
+      "title": "Motos y ATV/UTV",
+      "body": "En el concesionario de C/ Pío XII, 64 tenemos exposición de las marcas que distribuimos: CFMoto, Mitt, Leonart, Bajaj y Ajp en motos, y Mitt ATV y CFMoto ATV/UTV.\n\nModelos disponibles, precios, financiación, pruebas de conducción, plazos de entrega o tasación de una moto usada los da un comercial: no los afirmes. Ofrece **reservar una visita al concesionario** con un comercial, o dejar una nota con su nombre, su teléfono y qué moto le interesa para que le llamen."
+    },
+    {
+      "sort": 5,
+      "active": true,
+      "title": "Tienda online y boutique",
+      "body": "En la tienda online (https://www.remotosl.com/shop) y en la boutique tenemos equipamiento para el motorista: cascos (cross y off-road, integrales, jet y urbano, modulares, pantallas, viseras, pinlock y recambios de casco), botas, chaquetas, guantes, pantalones, intercomunicadores, GPS y protecciones. También hay artículos en Outlet.\n\nAlgunas marcas del catálogo: Alpinestars, Acerbis, Axor, CGM, Rainers, SMK, NZI y Oxford.\n\nLos precios y el stock cambian: están en la tienda online, no los des de memoria. Métodos de pago, gastos y plazos de envío, y si la boutique tiene lo mismo que la web: no los tenemos confirmados, deja una nota."
+    },
+    {
+      "sort": 6,
+      "active": true,
+      "title": "Recambios",
+      "body": "Tenemos mostrador de recambios en C/ Carril del Garre, 33 (al lado del taller) y un catálogo de recambios en línea: https://www.motomike.eu/Remoto/es\n\nPara pedir un recambio, deja una nota con la referencia si la tiene, y si no la marca, el modelo y el año de la moto, más su nombre y su teléfono. Disponibilidad, precio y plazo los confirma el equipo de recambios.\n\nAl comprar recambios o accesorios hay que revisar marca, medidas, compatibilidad y año de la moto: una devolución puede tener penalizaciones según el fabricante."
+    },
+    {
+      "sort": 7,
+      "active": true,
+      "title": "Taller",
+      "body": "Nuestro taller está en C/ Carril del Garre, 35, Santiago el Mayor. Para revisiones, mantenimiento o una avería se puede **reservar una cita de taller**: es la hora a la que trae la moto.\n\nNo damos presupuestos de reparación sin ver la moto. Qué servicios concretos hacemos, qué marcas reparamos, el plazo de una reparación, moto de sustitución o recogida a domicilio: no lo tenemos confirmado, deja una nota para que le llame el taller.\n\nSi preguntan cómo va una reparación, deja una nota con su nombre, su teléfono y el modelo o la matrícula: el taller le llamará."
+    },
+    {
+      "sort": 8,
+      "active": true,
+      "title": "Cambios y devoluciones",
+      "body": "**En la boutique** los cambios y devoluciones son gratis y sin formulario: basta con venir con el pedido.\n\n**Compras online**:\n- Hay 14 días naturales desde que recibes el pedido para devolverlo (Ley 3/2014).\n- El producto tiene que estar sin usar, en su embalaje original y con etiquetas, manuales, accesorios y regalos. Sin cinta adhesiva pegada al embalaje del producto. Por higiene y seguridad, un producto usado no se cambia ni se devuelve.\n- Se pide con el formulario de devolución de la web (https://www.remotosl.com/devolucion-y-cambio) y te contactamos en 48 horas como máximo.\n- Los gastos de envío de la devolución los pagas tú. Si no usas nuestro servicio de recogida, nos lo haces llegar por tu cuenta.\n- El dinero se devuelve por el mismo medio de pago, normalmente en 2 a 4 días desde que comprobamos el producto (máximo legal: 14 días naturales).\n\n**Excepciones**: los productos personalizados no se cambian. Los artículos Outlet no se cambian de talla ni de modelo, solo se devuelven.\n\n**Producto defectuoso**: tienes 14 días hábiles desde que lo recibes para pedir el cambio. Te mandamos el mismo artículo y nos hacemos cargo de la recogida y del envío.\n\n**Producto equivocado**: se trata como una devolución dentro de los 14 días naturales, por el formulario.\n\nExplica estas condiciones, pero no aceptes ni rechaces una devolución concreta: eso lo decide una persona viendo el producto. Si quiere empezar el trámite, indícale el formulario o deja una nota con su nombre, su teléfono, su correo y el número de pedido."
+    },
+    {
+      "sort": 9,
+      "active": true,
+      "title": "Garantía",
+      "body": "No tenemos publicadas las condiciones de garantía de motos, ATV/UTV, reparaciones ni accesorios. No des plazos de garantía: deja una nota con el caso para que le llame una persona."
+    },
+    {
+      "sort": 10,
+      "active": true,
+      "title": "Guía de tallas",
+      "body": "Guía completa: https://www.remotosl.com/guia-de-tallas\n\n**Cómo medir**\n- Casco: contorno de la cabeza a la altura de la frente, con cinta métrica y ajustada.\n- Guantes: con la mano plana y sin el pulgar, alrededor de la mano desde el nudillo del meñique.\n- Botas: largo del pie en centímetros.\n- Ropa: sin ropa, de pie y sin apretar: pecho, cintura, cadera, muslo, entrepierna, largo de brazo y altura.\n\n**Cascos (contorno de cabeza)**\n- HJC adulto: de XXS (52-53 cm) a XXL (63-64 cm). HJC junior: de S (50-51) a XL (55-56).\n- Shark y SHOEI: de XS (53-54) a XXL (63-64).\n- Scorpion: de XXS (51-52) a XXL (63-64).\n- Schuberth: de XXS (50-51) a 3XL (64-65).\n- MT adulto: de XS (53-54) a 3XL (65-66).\n- AGV: depende del modelo.\n\n**Guantes**\n- Alpinestars hombre: de S (18,8-20,3 cm) a 3XL (25,4-27,9). Mujer: de XS (16,5-17,8) a XL (21,6-22,9).\n- Dainese unisex: de 3XS (16,5 cm) a XXL (25,4).\n- Seventy Degrees (ancho/largo): hombre de S (9,5/19 cm) a 3XL (12/24); mujer de XS (8/18) a XXL (10,5/23).\n\n**Botas**\n- Dainese: de la 36 (pie de 24 cm) a la 50 (32 cm).\n- Alpinestars: hombre de la 36 a la 50; mujer de la 36 a la 44.\n- Seventy Degrees unisex: de la 36 a la 49.\n\n**Ropa**\n- Dainese hombre: de la 42 (XS, pecho 82-86 cm) a la 64 (4XL, pecho 126-130).\n- Alpinestars: hombre de la 40 (XXS) a la 66 (5XL); mujer de la 36 (XXS) a la 54 (3XL).\n- Chaquetas Seventy Degrees: hombre de S (pecho 92-94 cm) a 5XL (120-122); mujer de XS (88-90) a XXL (108-110).\n\nSon marcas con guía de tallas, no necesariamente con stock. Si duda entre dos tallas, recomiéndale probárselo en la boutique: un producto usado no se puede devolver."
+    },
+    {
+      "sort": 11,
+      "active": true,
+      "title": "Seguros",
+      "body": "No informamos de seguros, coberturas ni siniestros. Si preguntan por un seguro, deja una nota con su nombre, su teléfono y qué necesita, y le contactará una persona."
+    },
+    {
+      "sort": 12,
+      "active": true,
+      "title": "Precios",
+      "body": "Los precios de la tienda están en https://www.remotosl.com/shop y cambian: no los des de memoria. Precios de motos, de reparaciones o de recambios no se dan por aquí: para una moto, una visita al concesionario; para el taller, se presupuesta viendo la moto; para un recambio, una nota al equipo de recambios."
+    }
+  ]
+}
