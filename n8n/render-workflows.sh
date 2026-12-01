@@ -39,6 +39,8 @@ APPLY=false
 OUT=""
 # Selección parcial: subcadenas del nombre de fichero. Vacío = todos.
 ONLY=()
+# Importar y publicar todo aunque no haya cambiado (ver workflow-diff.py).
+TODOS=false
 
 log() { printf '[%s] %s\n' "$(date --iso-8601=seconds)" "$*"; }
 fail() { log "ERROR: $*" >&2; exit 1; }
@@ -46,10 +48,17 @@ fail() { log "ERROR: $*" >&2; exit 1; }
 usage() {
   cat <<'USAGE'
 Uso:
-  render-workflows.sh --tenant TENANT [--only TEXTO] [--out DIR] [--apply]
+  render-workflows.sh --tenant TENANT [--only TEXTO] [--todos] [--out DIR] [--apply]
 
 Sin --apply:  renderiza, enseña el plan y deja los ficheros para inspección.
 Con --apply:  además los importa en el n8n del tenant.
+
+Solo se importa y publica lo que difiere del n8n del tenant (nodos, conexiones,
+ajustes o nombre), más lo que esté sin publicar en su última versión. El resto ya
+está como en Git y no se toca. Si no cambia nada, ni se reinicia n8n.
+
+  --todos        Importa y publica todos, hayan cambiado o no. Para cuando la
+                 comparación no sea de fiar (y entonces hay que mirar por qué).
 
   --only TEXTO   Solo los workflows cuyo NOMBRE DE FICHERO contenga TEXTO.
                  Se puede repetir o separar por comas: --only Entry,WHATSAPP
@@ -76,6 +85,7 @@ while [[ $# -gt 0 ]]; do
               done
               shift 2 ;;
     --apply)  APPLY=true; shift ;;
+    --todos)  TODOS=true; shift ;;
     --help|-h) usage; exit 0 ;;
     *) fail "Opción desconocida: $1" ;;
   esac
@@ -295,9 +305,12 @@ Secreto de Retell (firma del webhook de voz):
   ${RETELL_ESTADO}
 
 Publicación:
-  se publican los seleccionados tras importar, en orden de dependencias (n8n
-  no publica un workflow cuyos sub-workflows no lo estén), menos: SESSION · Cleanup
-  Después se REINICIA ${N8N_CONTAINER}: el CLI no afecta al proceso en marcha.
+  $([[ "$TODOS" == true ]] && echo "--todos: se importan y publican todos los seleccionados" \
+    || echo "solo lo que difiere del tenant o está sin publicar (abajo, tras comparar)")
+  En orden de dependencias (n8n no publica un workflow cuyos sub-workflows no lo
+  estén), menos: SESSION · Cleanup.
+  Si se importa o publica algo, se REINICIA ${N8N_CONTAINER}: el CLI no afecta al
+  proceso en marcha.
 
 Salida:
   ${OUT}   (modo 700: puede contener secretos)
@@ -330,6 +343,79 @@ if [[ ${#ONLY[@]} -gt 0 ]]; then
   log "Selección --only: se quedan ${#SELECCION[@]}, se descartan ${descartados} renderizados."
 fi
 
+# -----------------------------------------------------------------------------
+# Qué difiere del tenant. Publicar es un arranque del CLI de n8n por workflow, en
+# serie (~6 s cada uno): reimportar los 45 eran 5 minutos para un release que
+# tocaba dos. Comparando con lo que ya tiene, el tenant queda igual de entero que
+# reimportándolo todo -- que es lo que importa al promocionar, y por lo que
+# `--only` no vale para eso. La regla de qué cuenta como cambio, en workflow-diff.py.
+# -----------------------------------------------------------------------------
+NO_PUBLICAR=(aegoraSessionCleanup)
+DIFF="${PLATFORM_ROOT}/n8n/workflow-diff.py"
+[[ -f "$DIFF" ]] || fail "No existe ${DIFF}"
+
+no_publicar() {
+  local id="$1" x
+  for x in "${NO_PUBLICAR[@]}"; do [[ "$id" == "$x" ]] && return 0; done
+  return 1
+}
+
+# El export del tenant trae los secretos de los nodos Config en claro, igual que lo
+# renderizado: a un directorio 700 y fuera en cuanto se ha comparado.
+COMPARACION=""
+if [[ "$TODOS" != true ]] &&
+   [[ "$(docker inspect --format '{{.State.Status}}' "$N8N_CONTAINER" 2>/dev/null)" == "running" ]]; then
+  ACTUAL_DIR="$(mktemp -d)"
+  chmod 700 "$ACTUAL_DIR"
+  if docker exec "$N8N_CONTAINER" sh -c '
+        rm -f /tmp/aegora-actual.json
+        n8n export:workflow --all --output=/tmp/aegora-actual.json >/dev/null 2>&1' &&
+     docker cp "${N8N_CONTAINER}:/tmp/aegora-actual.json" "${ACTUAL_DIR}/actual.json" >/dev/null; then
+    COMPARACION="$(python3 "$DIFF" "$OUT" "${ACTUAL_DIR}/actual.json")" || {
+      docker exec "$N8N_CONTAINER" rm -f /tmp/aegora-actual.json || true
+      rm -rf "$ACTUAL_DIR"
+      fail "No se pudo comparar con lo que tiene ${N8N_CONTAINER}. Con --todos se importa todo sin comparar."
+    }
+  else
+    log "AVISO: no se pudo exportar lo que tiene ${N8N_CONTAINER}; se importa y publica todo."
+  fi
+  docker exec "$N8N_CONTAINER" rm -f /tmp/aegora-actual.json || true
+  rm -rf "$ACTUAL_DIR"
+fi
+# Sin comparación (--todos, n8n parado o tenant nuevo): todo cuenta como cambio.
+if [[ -z "$COMPARACION" ]]; then
+  COMPARACION="$(python3 - "$OUT" <<'PY2'
+import json, sys
+from pathlib import Path
+for f in sorted(Path(sys.argv[1]).glob("*.json")):
+    print(f"cambia\t{json.loads(f.read_text())['id']}\t{f.name}\tsin comparar")
+PY2
+)"
+fi
+
+IMPORTAR=()       # ficheros
+PUBLICAR_IDS=()   # ids (el orden lo pone workflow-order.py más abajo)
+IGUALES=0
+RESUMEN=""
+while IFS=$'\t' read -r estado wid fichero detalle; do
+  [[ -n "$estado" ]] || continue
+  case "$estado" in
+    igual) IGUALES=$((IGUALES + 1)); continue ;;
+    cambia|nuevo) IMPORTAR+=("$fichero") ;;
+    sin_publicar) no_publicar "$wid" && { IGUALES=$((IGUALES + 1)); continue; } ;;
+    *) fail "Estado desconocido de workflow-diff.py: ${estado}" ;;
+  esac
+  no_publicar "$wid" || PUBLICAR_IDS+=("$wid")
+  RESUMEN+="  ${estado}  ${fichero}${detalle:+  (${detalle})}"$'\n'
+done <<<"$COMPARACION"
+
+cat <<CAMBIOS
+
+Comparado con ${N8N_CONTAINER}: ${#IMPORTAR[@]} a importar, ${#PUBLICAR_IDS[@]} a publicar, ${IGUALES} ya iguales.
+${RESUMEN:-  (nada que cambiar: el tenant ya tiene estos workflows tal cual y publicados)
+}
+CAMBIOS
+
 if [[ "$APPLY" != true ]]; then
   log "PLAN ONLY. Los ficheros renderizados están en ${OUT}; no se ha importado nada."
   log "Revisa uno antes de aplicar, p.ej.: grep -n 'http://' ${OUT}/06-CONTACT-Get.json"
@@ -360,13 +446,23 @@ for flag in --separate --input; do
 ${IMPORT_HELP}"
 done
 
-log "Copiando ${#SELECCION[@]} workflows a ${N8N_CONTAINER}…"
-docker exec "$N8N_CONTAINER" sh -c 'rm -rf /tmp/aegora-import && mkdir -p /tmp/aegora-import'
-docker cp "${OUT}/." "${N8N_CONTAINER}:/tmp/aegora-import/"
+if [[ ${#IMPORTAR[@]} -eq 0 && ${#PUBLICAR_IDS[@]} -eq 0 ]]; then
+  log "Nada que importar ni publicar: ${N8N_CONTAINER} ya está como Git. No se reinicia."
+  registrar_despliegue "$TENANT" workflows "$(IFS=,; echo "${ONLY[*]:-}")" ""
+  exit 0
+fi
 
-log "Importando…"
-docker exec "$N8N_CONTAINER" n8n import:workflow --separate --input=/tmp/aegora-import
-docker exec "$N8N_CONTAINER" rm -rf /tmp/aegora-import
+if [[ ${#IMPORTAR[@]} -gt 0 ]]; then
+  log "Copiando ${#IMPORTAR[@]} workflows a ${N8N_CONTAINER}…"
+  docker exec "$N8N_CONTAINER" sh -c 'rm -rf /tmp/aegora-import && mkdir -p /tmp/aegora-import'
+  for f in "${IMPORTAR[@]}"; do
+    docker cp "${OUT}/${f}" "${N8N_CONTAINER}:/tmp/aegora-import/${f}"
+  done
+
+  log "Importando…"
+  docker exec "$N8N_CONTAINER" n8n import:workflow --separate --input=/tmp/aegora-import
+  docker exec "$N8N_CONTAINER" rm -rf /tmp/aegora-import
+fi
 
 # -----------------------------------------------------------------------------
 # Publicar. En n8n 2.x importar NO publica, y un workflow sin publicar no se
@@ -386,28 +482,29 @@ docker exec "$N8N_CONTAINER" rm -rf /tmp/aegora-import
 # Menos los de NO_PUBLICAR: SESSION · Cleanup tiene un trigger de schedule que
 # borra sesiones y nunca se ha probado.
 # -----------------------------------------------------------------------------
-NO_PUBLICAR=(aegoraSessionCleanup)
-
+# El orden se calcula sobre todo lo renderizado y luego se filtra: así un workflow
+# que cambia sale detrás de sus sub-workflows aunque ellos no cambien.
 mapfile -t IDS < <(python3 "$ORDER" "$OUT")
 [[ ${#IDS[@]} -gt 0 ]] || fail "No se pudo calcular el orden de publicación."
 
-log "Publicando ${#IDS[@]} workflows en orden de dependencias…"
+toca_publicar() {
+  local id="$1" x
+  for x in "${PUBLICAR_IDS[@]}"; do [[ "$id" == "$x" ]] && return 0; done
+  return 1
+}
+
+log "Publicando ${#PUBLICAR_IDS[@]} workflows en orden de dependencias…"
 PUBLICADOS=0
 SALTADOS=()
 FALLIDOS=()
 for fila in "${IDS[@]}"; do
   wid="${fila%%$'\t'*}"
   wname="${fila#*$'\t'}"
-  saltar=false
-  for excluido in "${NO_PUBLICAR[@]}"; do
-    if [[ "$wid" == "$excluido" ]]; then
-      saltar=true
-    fi
-  done
-  if [[ "$saltar" == true ]]; then
+  if no_publicar "$wid"; then
     SALTADOS+=("$wname")
     continue
   fi
+  toca_publicar "$wid" || continue
   # La salida se guarda, no se tira: la primera versión de esto la mandaba a
   # /dev/null y escondió justo el aviso que hacía falta leer.
   if salida="$(docker exec "$N8N_CONTAINER" n8n publish:workflow --id="$wid" 2>&1)"; then

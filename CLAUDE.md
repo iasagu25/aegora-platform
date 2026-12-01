@@ -1548,9 +1548,19 @@ La regla:
 | `dev` | `--only` libremente, es para eso |
 | `demo` / `ops` | `render-workflows.sh --tenant X` **sin `--only`**: PLAN, revisar la línea de secretos de WhatsApp y Retell, y `--apply` |
 
-Un render completo publica los 45 (menos `SESSION · Cleanup`) y reinicia n8n: se hace en un
-momento en que no haya una demo en curso. Si algo en `demo` está despublicado a propósito,
-va a volver a activarse, y eso tiene que estar escrito aquí para que no sorprenda.
+**Desde el 1/dic/2026 el render completo es incremental**, así que ya no hay excusa de tiempo
+para el `--only`. Antes publicaba los 45 uno a uno: cada `publish:workflow` arranca un CLI de
+n8n (~6 s), en serie, y eran unos 5 minutos aunque el release tocara dos. Ahora
+`workflow-diff.py` compara lo renderizado con el export del tenant (nombre, nodos, conexiones,
+ajustes, y si está publicado en su última versión) y **solo importa y publica lo que difiere**.
+El PLAN dice cuántos y, de cada uno, el primer punto en que difiere. Si no cambia nada, no
+reinicia n8n. El tenant queda tan entero como reimportándolo todo, y `--todos` fuerza lo de
+antes. Si el PLAN da por cambiados workflows que no se han tocado, es que n8n retoca algo al
+importar: el detalle dice qué, y se ignora en `forma()` de `workflow-diff.py`.
+
+Cuando sí hay cambios, el render reinicia n8n: se hace en un momento en que no haya una demo
+en curso. Si algo en `demo` está despublicado a propósito, va a volver a activarse, y eso
+tiene que estar escrito aquí para que no sorprenda.
 
 **`onboard-tenant.sh` va por detrás de los scripts que existen.** Encadena create, deploy,
 esquema, acceso técnico, UI, español, booking, publicación, backup y operaciones — pero NO
