@@ -133,7 +133,7 @@ Uso diario:
   contacts               create / read / update / delete   (**)
   contact_phones         create / read / update / delete   (se editan dentro del contacto)
   tasks                  create / read / update / delete
-  knowledge              create / read / update
+  knowledge              read   (la base de conocimiento la mantiene Aegora)
   appointments           read / update   (*)
 
 Configuración del negocio:
@@ -248,7 +248,10 @@ const permissionModel = {
   // Un teléfono mal tecleado no es histórico de nada: se quita y ya.
   contact_phones: { create: ALL, read: ALL, update: ALL, delete: ALL },
   tasks: { create: ALL, read: ALL, update: ALL, delete: ALL },
-  knowledge: { create: ALL, read: ALL, update: ALL },
+  // La base de conocimiento de Lucía la mantiene Aegora desde el 1/dic/2026: el gestor
+  // la lee (sabe qué contesta Lucía) pero no la cambia. El saneo de abajo le quita el
+  // create/update que tenía.
+  knowledge: { read: ALL },
   // Aquí queríamos update SOLO del campo 'status', pero esta edición de Directus
   // devuelve 403 'custom_permission_rules_enabled is a restricted resource' en
   // cuanto un permiso lleva campos concretos: los permisos por campo (y los

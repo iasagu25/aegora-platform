@@ -2218,7 +2218,8 @@ por una tabla que no molesta.
   menú mezclaba "Citas" con "Appointment Resources". **Si se añade una colección o un campo,
   su traducción va en ese script**, nunca clicada en la UI: lo que se clica se pierde en el
   próximo tenant.
-- **La KB de cada tenant se mantiene en su panel, y solo ahí** (decidido 10/nov/2026). Un seed
+- **La KB de cada tenant se mantiene en su panel, y solo ahí** (decidido 10/nov/2026), **y la
+  mantiene Aegora**: desde el 1/dic/2026 el gestor solo la lee (`configure-tenant-role.sh`). Un seed
   (`directus/seed/*.json`, o `kb-desde-md.py` desde Markdown) sirve para la primera carga y nada
   más: no actualiza secciones existentes, así que un fichero que se siguiera editando acabaría
   contradiciendo al panel. Vale también para `ops` (la de Aegora), aunque la web diga cosas
