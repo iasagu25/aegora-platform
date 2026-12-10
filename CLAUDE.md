@@ -1666,9 +1666,12 @@ El primer cliente de pago (`jca`, `jca.aegora.es`, JCA Audiconsult) fijó el ord
    Meta acepta el envío (devuelve `wamid`, n8n lo da por `enviado`) y segundos después manda
    un estado `failed` con `131042 Business eligibility payment issue`. Los mensajes dentro de
    la ventana son `free_customer_service` y no pasan por facturación, así que no lo destapan.
-   Se arregla en el Business Manager del cliente: Facturación y pagos -> la cuenta de
-   WhatsApp Business -> país y moneda (EUR) + método de pago (tras la moneda, el error pasó
-   a "errors related to your payment method": son dos pasos y Meta los cuenta por separado).
+   Lo que había en `jca`: **la tarjeta existía en el portfolio pero no estaba asignada a
+   ninguna cuenta y seguía en dólares**. Primero el error decía "currency is not configured"
+   y, puesta la moneda, "errors related to your payment method". Se arregló en el Business
+   Manager del cliente: Facturación y pagos -> **asignar el método de pago a la cuenta de
+   WhatsApp Business**, que es cuando pide región y moneda (España, EUR). Que la tarjeta
+   aparezca en el portfolio no significa que pague los mensajes.
    **Desde el 10/dic/2026 el adapter recoge esos `failed`** (`tipo: estado_fallido`) y pasa a
    `fallido`, con el error de Meta, la fila de `conversation_messages` de ese `wamid`. Solo
    las que lo guardan: plantillas y mensajes del gestor. Las respuestas normales de Lucía no
