@@ -1636,6 +1636,15 @@ El primer cliente de pago (`jca`, `jca.aegora.es`, JCA Audiconsult) fijó el ord
    -> `subscribed_apps` -> `whatsapp-templates.sh` (`OK`, no `AJENO`) -> mensaje de prueba.
    Hasta el 30/nov el PLAN de `actualizar-tenant.sh` decía "secretos completos" en un tenant
    **sin** `whatsapp.env`: solo avisaba de los incompletos, no de los que no existen.
+   **Y el mensaje de prueba tiene que ser una PLANTILLA, no solo una conversación**
+   (10/dic/2026). En `jca` las conversaciones funcionaron desde el primer día y ninguna
+   plantilla se entregó: el WABA no tenía **país y moneda de facturación** configurados.
+   Meta acepta el envío (devuelve `wamid`, n8n lo da por `enviado`) y segundos después manda
+   un estado `failed` con `131042 Business eligibility payment issue`. Los mensajes dentro de
+   la ventana son `free_customer_service` y no pasan por facturación, así que no lo destapan.
+   Se arregla en el Business Manager del cliente: Facturación y pagos -> la cuenta de
+   WhatsApp Business -> país y moneda (EUR) + método de pago. Ese estado `failed` solo se ve
+   abriendo la ejecución de `WHATSAPP · Adapter` (`motivo: status`) que llega tras el envío.
 
 Lo que salió por ser el primer tenant creado en semanas: `create-tenant.sh` no exportaba
 `TENANT_SECRETS_DIR`, que usa la plantilla del manifiesto de backup desde el 20/sep, y
