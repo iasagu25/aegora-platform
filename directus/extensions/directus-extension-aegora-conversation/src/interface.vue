@@ -362,11 +362,14 @@ export default {
           params: {
             filter: { session_id: { _eq: sesionId.value } },
             fields: ['id', 'texto', 'autor', 'direccion', 'estado_envio', 'error', 'created_at', 'plantilla'],
-            sort: ['created_at'],
+            // Los 300 MÁS RECIENTES, y luego en orden de lectura. Con `sort: created_at` y el
+            // límite, un hilo de más de 300 mensajes enseñaba los 300 más antiguos y escondía
+            // justo lo último que había pasado (10/dic/2026).
+            sort: ['-created_at'],
             limit: 300,
           },
         });
-        mensajes.value = data.data || [];
+        mensajes.value = (data.data || []).reverse();
         error.value = '';
         await nextTick();
         if (seguirAbajo) abajo();
