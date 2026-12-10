@@ -117,6 +117,19 @@ Qué mirar en la respuesta:
   usuario del sistema -- que es la causa de fondo, no un detalle.
 - `expires_at` distinto de `0` es un token temporal: el tenant se rompe solo en
   24 h sin que nadie haya tocado nada.
+- **`application` tiene que ser la app de ESTE tenant.** Un token de usuario del
+  sistema es de UNA app, y el POST a `subscribed_apps` suscribe la app del token,
+  no la que tú crees. Pasó en `dev` (10/dic/2026): su token se había generado en la
+  app de ops, así que su WABA de pruebas estaba suscrito a `Lucia - Aegora Ops` y
+  los mensajes iban a `lucia.ops…`, que los descartaba como `phone_number_id ajeno`.
+  El POST contestaba `success` sin cambiar nada, y un *override* de URL tampoco
+  sirvió. Se arregló regenerando el token con la app de `dev` y repitiendo el POST.
+
+Una app tiene UNA URL de webhook, y el desplegable de números de *Configuración de
+la API* enseña todos los WABA del portfolio a los que tiene acceso, no los "suyos".
+Que salgan ahí no hace que lleguen sus mensajes: eso lo decide `subscribed_apps`.
+Para que no salgan, se quita la app (y el usuario del sistema) de los activos de
+esos WABA en el Business Manager.
 
 Y al regenerar el token hay que cambiarlo en **dos sitios**: `secrets/whatsapp.env`
 y la credencial `WhatsApp` del n8n de ese tenant, que ningún script toca. Cambiar
