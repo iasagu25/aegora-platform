@@ -85,7 +85,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Dos triggers posibles (GET de verificación / POST de eventos): Config ya mezcló\n// sus campos hacia aquí (includeOtherFields), así que basta con $json.\nconst cfg = $json;\nconst q = cfg.query || {};\nconst headers = cfg.headers || {};\n\n// --- 1) Verificación del webhook (GET de Meta) ---\nif (q['hub.mode'] || q['hub.challenge']) {\n  const ok = q['hub.verify_token'] === cfg.verify_token;\n  // El GET de verificación de Meta no viene firmado: nunca se le exige firma.\n  return [{ json: { tipo: ok ? 'verificacion' : 'ignorar',\n    challenge: ok ? String(q['hub.challenge'] ?? '') : '',\n    motivo: ok ? null : 'verify_token no coincide',\n    firma: 'no_aplica', firma_motivo: null,\n    _raw: '', _sig: '', _app_secret: '', _require_signature: false } }];\n}\n\n// --- 2) Cuerpo ---\n// Meta firma los BYTES EXACTOS que envía, así que re-serializar el JSON ya\n// parseado no sirve: un espacio de diferencia y el HMAC no cuadra. O tenemos el\n// crudo o la firma no se puede comprobar, y punto.\n//\n// `rawBody: true` lo entrega de formas distintas según la versión de n8n\n// (string, Buffer serializado, binario aparte). Se aceptan todas y se anota\n// CUÁL apareció: así, si algún día deja de cuadrar, el dato está a la vista en\n// vez de haber que deducirlo.\nlet raw = null, body = null, forma_cuerpo = 'ausente';\n\n// De dónde se saca el cuerpo: del WEBHOOK, no de $json. $json es lo que dejó el\n// nodo `Config`, que es un Set -- y un Set puede descartar la parte binaria, que\n// es justo donde `rawBody` deja los bytes. Leyéndolo del origen ese eslabón\n// desaparece. Si el nodo no corrió (llegó por el trigger GET), se cae al $json\n// de siempre.\nlet b = cfg.body;\nlet origen_cuerpo = 'config';\ntry {\n  const hook = $('Webhook · WhatsApp (POST)').first();\n  if (hook) {\n    origen_cuerpo = 'webhook';\n    if (hook.json && hook.json.body !== undefined) b = hook.json.body;\n    const bin = hook.binary || {};\n    const dato = bin.data || bin.body || Object.values(bin)[0];\n    // El binario manda: si existe, son los bytes tal cual llegaron.\n    if (dato && dato.data) {\n      try {\n        raw = (typeof Buffer !== 'undefined')\n          ? Buffer.from(dato.data, 'base64').toString('utf8')\n          : new TextDecoder().decode(Uint8Array.from(atob(dato.data), ch => ch.charCodeAt(0)));\n        forma_cuerpo = 'binario_webhook';\n      } catch (e) { /* seguimos con b */ }\n    }\n  }\n} catch (e) { /* el POST no corrió en esta ejecución */ }\n\nif (raw) {\n  // ya resuelto desde el binario del webhook\n} else if (typeof b === 'string') {\n  forma_cuerpo = 'string';\n  raw = b;\n} else if (b && typeof b === 'object' && b.type === 'Buffer' && Array.isArray(b.data)) {\n  forma_cuerpo = 'buffer_json';\n  try { raw = Buffer.from(b.data).toString('utf8'); } catch (e) { raw = null; }\n} else if (typeof Buffer !== 'undefined' && Buffer.isBuffer && Buffer.isBuffer(b)) {\n  forma_cuerpo = 'buffer';\n  try { raw = b.toString('utf8'); } catch (e) { raw = null; }\n} else if (b && typeof b === 'object') {\n  // Ya viene parseado: el crudo se perdió por el camino y no hay firma posible.\n  forma_cuerpo = 'objeto_parseado';\n  body = b;\n}\n\n// n8n puede dejar el cuerpo en la parte binaria en lugar de en $json.\nif (!raw && !body) {\n  try {\n    const bin = $input.first().binary || {};\n    const dato = bin.data || bin.body || Object.values(bin)[0];\n    if (dato && dato.data) {\n      forma_cuerpo = 'binario';\n      raw = Buffer.from(dato.data, 'base64').toString('utf8');\n    }\n  } catch (e) { /* no hay binario */ }\n}\n\nif (raw && !body) { try { body = JSON.parse(raw); } catch (e) { body = null; } }\nif (!body) return [{ json: { tipo: 'ignorar', motivo: 'cuerpo no parseable', forma_cuerpo, origen_cuerpo, firma: 'no_comprobada', firma_motivo: 'cuerpo no parseable', _raw: '', _sig: '', _app_secret: '', _require_signature: false } }];\n\n// --- 3) Ingredientes de la firma ---\n// El HMAC NO se calcula aquí: el sandbox del task runner no tiene criptografía\n// (ni require('crypto') ni globalThis.crypto), así que lo hace el nodo `Crypto`\n// que va detrás, que corre en el proceso principal de n8n. Este nodo solo deja\n// preparado lo que necesita, y `Code · Verificar firma` cierra el círculo.\nconst sigHeader = headers['x-hub-signature-256'] || headers['X-Hub-Signature-256'] || '';\nconst firma = 'pendiente';\nconst firma_motivo = null;\nconst _sig = sigHeader;\nconst _app_secret = cfg.app_secret || '';\nconst _raw = raw || '';\nconst _require_signature = cfg.require_signature === true;\n\n// --- 4) Normalizar el payload de Meta ---\nconst change = body?.entry?.[0]?.changes?.[0] || {};\nconst value = change.value || {};\n\n// El número va antes que nada: un eco o un estado de OTRO número de la misma app\n// tampoco es asunto de este tenant.\nconst pnid = value?.metadata?.phone_number_id || null;\nif (pnid && cfg.phone_number_id && !String(cfg.phone_number_id).startsWith('REPLACE_')\n    && pnid !== cfg.phone_number_id) {\n  return [{ json: { tipo: 'ignorar', motivo: 'phone_number_id ajeno: ' + pnid, firma, firma_motivo, forma_cuerpo, origen_cuerpo, _raw, _sig, _app_secret, _require_signature } }];\n}\n\n// Coexistencia: lo que alguien del negocio escribe desde la app de WhatsApp Business\n// del móvil llega como eco (campo `smb_message_echoes`, array `message_echoes`).\n// `from` es NUESTRO número y `to` el cliente. Hay que suscribir ese campo en la app\n// de Meta (WhatsApp > Configuración > campos del webhook) o no llega nada.\nconst ecos = Array.isArray(value.message_echoes) ? value.message_echoes : [];\nif (ecos.length) {\n  return [{ json: { tipo: 'eco',\n    ecos: ecos.map(e => ({\n      telefono: e.to ? String(e.to).replace(/\\D/g, '') : null,\n      wamid: e.id || null,\n      tipo_mensaje: e.type || null,\n      texto: e.type === 'text' ? (e.text?.body || '') : '',\n      timestamp: e.timestamp ?? null,\n    })),\n    firma, firma_motivo, forma_cuerpo, origen_cuerpo, _raw, _sig, _app_secret, _require_signature } }];\n}\n\nconst msg = value?.messages?.[0];\n// Los avisos de estado (sent/delivered/read) llegan al mismo webhook: se ignoran. Y\n// cualquier otro campo (`smb_app_state_sync`, `history`...) se ignora DICIENDO cuál\n// era, para poder ver en las ejecuciones qué manda Meta sin tener que adivinarlo.\nif (!msg) return [{ json: { tipo: 'ignorar', motivo: value.statuses ? 'status' : (change.field ? 'campo ' + change.field : 'sin mensajes'), firma, firma_motivo, forma_cuerpo, origen_cuerpo, _raw, _sig, _app_secret, _require_signature } }];\n\nconst from = msg.from || null;                       // E.164 sin '+'\nconst perfil = value?.contacts?.[0]?.profile?.name || null;\nconst texto = msg.type === 'text' ? (msg.text?.body || '') : '';\n\nreturn [{ json: {\n  // Un audio (nota de voz o archivo de audio) se transcribe y entra como texto. El resto\n  // de tipos (fotos, documentos, ubicaciones...) siguen con el aviso de solo texto.\n  tipo: msg.type === 'text' ? 'mensaje' : (msg.type === 'audio' ? 'audio' : 'no_texto'),\n  audio: msg.type === 'audio' ? { id: msg.audio?.id || null, mime_type: msg.audio?.mime_type || null } : null,\n  firma, firma_motivo, forma_cuerpo, origen_cuerpo,\n  _raw, _sig, _app_secret, _require_signature,\n  wamid: msg.id || null,\n  from,\n  entry: {\n    canal: 'whatsapp',\n    session_key: 'whatsapp:' + from,\n    message: texto,\n    from: { phone: from ? '+' + from : null, name: perfil },\n    tenant: cfg.tenant || '__TENANT_ID__',\n    reply_to: { phone_number_id: cfg.phone_number_id },\n    client_message_id: msg.id || null,\n  },\n} }];"
+        "jsCode": "// Dos triggers posibles (GET de verificación / POST de eventos): Config ya mezcló\n// sus campos hacia aquí (includeOtherFields), así que basta con $json.\nconst cfg = $json;\nconst q = cfg.query || {};\nconst headers = cfg.headers || {};\n\n// --- 1) Verificación del webhook (GET de Meta) ---\nif (q['hub.mode'] || q['hub.challenge']) {\n  const ok = q['hub.verify_token'] === cfg.verify_token;\n  // El GET de verificación de Meta no viene firmado: nunca se le exige firma.\n  return [{ json: { tipo: ok ? 'verificacion' : 'ignorar',\n    challenge: ok ? String(q['hub.challenge'] ?? '') : '',\n    motivo: ok ? null : 'verify_token no coincide',\n    firma: 'no_aplica', firma_motivo: null,\n    _raw: '', _sig: '', _app_secret: '', _require_signature: false } }];\n}\n\n// --- 2) Cuerpo ---\n// Meta firma los BYTES EXACTOS que envía, así que re-serializar el JSON ya\n// parseado no sirve: un espacio de diferencia y el HMAC no cuadra. O tenemos el\n// crudo o la firma no se puede comprobar, y punto.\n//\n// `rawBody: true` lo entrega de formas distintas según la versión de n8n\n// (string, Buffer serializado, binario aparte). Se aceptan todas y se anota\n// CUÁL apareció: así, si algún día deja de cuadrar, el dato está a la vista en\n// vez de haber que deducirlo.\nlet raw = null, body = null, forma_cuerpo = 'ausente';\n\n// De dónde se saca el cuerpo: del WEBHOOK, no de $json. $json es lo que dejó el\n// nodo `Config`, que es un Set -- y un Set puede descartar la parte binaria, que\n// es justo donde `rawBody` deja los bytes. Leyéndolo del origen ese eslabón\n// desaparece. Si el nodo no corrió (llegó por el trigger GET), se cae al $json\n// de siempre.\nlet b = cfg.body;\nlet origen_cuerpo = 'config';\ntry {\n  const hook = $('Webhook · WhatsApp (POST)').first();\n  if (hook) {\n    origen_cuerpo = 'webhook';\n    if (hook.json && hook.json.body !== undefined) b = hook.json.body;\n    const bin = hook.binary || {};\n    const dato = bin.data || bin.body || Object.values(bin)[0];\n    // El binario manda: si existe, son los bytes tal cual llegaron.\n    if (dato && dato.data) {\n      try {\n        raw = (typeof Buffer !== 'undefined')\n          ? Buffer.from(dato.data, 'base64').toString('utf8')\n          : new TextDecoder().decode(Uint8Array.from(atob(dato.data), ch => ch.charCodeAt(0)));\n        forma_cuerpo = 'binario_webhook';\n      } catch (e) { /* seguimos con b */ }\n    }\n  }\n} catch (e) { /* el POST no corrió en esta ejecución */ }\n\nif (raw) {\n  // ya resuelto desde el binario del webhook\n} else if (typeof b === 'string') {\n  forma_cuerpo = 'string';\n  raw = b;\n} else if (b && typeof b === 'object' && b.type === 'Buffer' && Array.isArray(b.data)) {\n  forma_cuerpo = 'buffer_json';\n  try { raw = Buffer.from(b.data).toString('utf8'); } catch (e) { raw = null; }\n} else if (typeof Buffer !== 'undefined' && Buffer.isBuffer && Buffer.isBuffer(b)) {\n  forma_cuerpo = 'buffer';\n  try { raw = b.toString('utf8'); } catch (e) { raw = null; }\n} else if (b && typeof b === 'object') {\n  // Ya viene parseado: el crudo se perdió por el camino y no hay firma posible.\n  forma_cuerpo = 'objeto_parseado';\n  body = b;\n}\n\n// n8n puede dejar el cuerpo en la parte binaria en lugar de en $json.\nif (!raw && !body) {\n  try {\n    const bin = $input.first().binary || {};\n    const dato = bin.data || bin.body || Object.values(bin)[0];\n    if (dato && dato.data) {\n      forma_cuerpo = 'binario';\n      raw = Buffer.from(dato.data, 'base64').toString('utf8');\n    }\n  } catch (e) { /* no hay binario */ }\n}\n\nif (raw && !body) { try { body = JSON.parse(raw); } catch (e) { body = null; } }\nif (!body) return [{ json: { tipo: 'ignorar', motivo: 'cuerpo no parseable', forma_cuerpo, origen_cuerpo, firma: 'no_comprobada', firma_motivo: 'cuerpo no parseable', _raw: '', _sig: '', _app_secret: '', _require_signature: false } }];\n\n// --- 3) Ingredientes de la firma ---\n// El HMAC NO se calcula aquí: el sandbox del task runner no tiene criptografía\n// (ni require('crypto') ni globalThis.crypto), así que lo hace el nodo `Crypto`\n// que va detrás, que corre en el proceso principal de n8n. Este nodo solo deja\n// preparado lo que necesita, y `Code · Verificar firma` cierra el círculo.\nconst sigHeader = headers['x-hub-signature-256'] || headers['X-Hub-Signature-256'] || '';\nconst firma = 'pendiente';\nconst firma_motivo = null;\nconst _sig = sigHeader;\nconst _app_secret = cfg.app_secret || '';\nconst _raw = raw || '';\nconst _require_signature = cfg.require_signature === true;\n\n// --- 4) Normalizar el payload de Meta ---\nconst change = body?.entry?.[0]?.changes?.[0] || {};\nconst value = change.value || {};\n\n// El número va antes que nada: un eco o un estado de OTRO número de la misma app\n// tampoco es asunto de este tenant.\nconst pnid = value?.metadata?.phone_number_id || null;\nif (pnid && cfg.phone_number_id && !String(cfg.phone_number_id).startsWith('REPLACE_')\n    && pnid !== cfg.phone_number_id) {\n  return [{ json: { tipo: 'ignorar', motivo: 'phone_number_id ajeno: ' + pnid, firma, firma_motivo, forma_cuerpo, origen_cuerpo, _raw, _sig, _app_secret, _require_signature } }];\n}\n\n// Coexistencia: lo que alguien del negocio escribe desde la app de WhatsApp Business\n// del móvil llega como eco (campo `smb_message_echoes`, array `message_echoes`).\n// `from` es NUESTRO número y `to` el cliente. Hay que suscribir ese campo en la app\n// de Meta (WhatsApp > Configuración > campos del webhook) o no llega nada.\nconst ecos = Array.isArray(value.message_echoes) ? value.message_echoes : [];\nif (ecos.length) {\n  return [{ json: { tipo: 'eco',\n    ecos: ecos.map(e => ({\n      telefono: e.to ? String(e.to).replace(/\\D/g, '') : null,\n      wamid: e.id || null,\n      tipo_mensaje: e.type || null,\n      texto: e.type === 'text' ? (e.text?.body || '') : '',\n      timestamp: e.timestamp ?? null,\n    })),\n    firma, firma_motivo, forma_cuerpo, origen_cuerpo, _raw, _sig, _app_secret, _require_signature } }];\n}\n\n// Estados de entrega. `sent`/`delivered`/`read` se ignoran, pero un `failed` NO: Meta acepta\n// el envío (devuelve wamid, y nosotros lo damos por `enviado`) y segundos después avisa\n// aquí de que no lo entregó. Sin esto, una plantilla rechazada por facturación (131042)\n// se queda `enviado` en la bandeja para siempre -- pasó en jca del 30/nov al 10/dic.\nconst estados = Array.isArray(value.statuses) ? value.statuses : [];\nconst fallos = estados.filter(s => s && s.status === 'failed' && s.id).map(s => {\n  const e = (Array.isArray(s.errors) && s.errors[0]) || {};\n  const detalle = (e.error_data && e.error_data.details) || e.message || '';\n  return {\n    wamid: s.id,\n    error: `Meta no lo entregó (${e.code ?? '?'}): ${e.title || 'sin título'}`\n      + (detalle && detalle !== e.title ? ` -- ${detalle}` : ''),\n  };\n});\nif (fallos.length) {\n  return [{ json: { tipo: 'estado_fallido', fallos,\n    firma, firma_motivo, forma_cuerpo, origen_cuerpo, _raw, _sig, _app_secret, _require_signature } }];\n}\n\nconst msg = value?.messages?.[0];\n// Los avisos de estado (sent/delivered/read) llegan al mismo webhook: se ignoran. Y\n// cualquier otro campo (`smb_app_state_sync`, `history`...) se ignora DICIENDO cuál\n// era, para poder ver en las ejecuciones qué manda Meta sin tener que adivinarlo.\nif (!msg) return [{ json: { tipo: 'ignorar', motivo: value.statuses ? 'status' : (change.field ? 'campo ' + change.field : 'sin mensajes'), firma, firma_motivo, forma_cuerpo, origen_cuerpo, _raw, _sig, _app_secret, _require_signature } }];\n\nconst from = msg.from || null;                       // E.164 sin '+'\nconst perfil = value?.contacts?.[0]?.profile?.name || null;\nconst texto = msg.type === 'text' ? (msg.text?.body || '') : '';\n\nreturn [{ json: {\n  // Un audio (nota de voz o archivo de audio) se transcribe y entra como texto. El resto\n  // de tipos (fotos, documentos, ubicaciones...) siguen con el aviso de solo texto.\n  tipo: msg.type === 'text' ? 'mensaje' : (msg.type === 'audio' ? 'audio' : 'no_texto'),\n  audio: msg.type === 'audio' ? { id: msg.audio?.id || null, mime_type: msg.audio?.mime_type || null } : null,\n  firma, firma_motivo, forma_cuerpo, origen_cuerpo,\n  _raw, _sig, _app_secret, _require_signature,\n  wamid: msg.id || null,\n  from,\n  entry: {\n    canal: 'whatsapp',\n    session_key: 'whatsapp:' + from,\n    message: texto,\n    from: { phone: from ? '+' + from : null, name: perfil },\n    tenant: cfg.tenant || '__TENANT_ID__',\n    reply_to: { phone_number_id: cfg.phone_number_id },\n    client_message_id: msg.id || null,\n  },\n} }];"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -219,6 +219,30 @@
               },
               "renameOutput": true,
               "outputKey": "eco"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "sw-estado-fallido",
+                    "leftValue": "={{ $json.tipo }}",
+                    "rightValue": "estado_fallido",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "estado_fallido"
             }
           ]
         },
@@ -748,6 +772,67 @@
           "name": "Directus"
         }
       }
+    },
+    {
+      "parameters": {
+        "respondWith": "noData",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1140,
+        1100
+      ],
+      "id": "wa-estado-01",
+      "name": "Responder 200 (estado)"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Un item por mensaje que Meta no entregó. La fila se encuentra por su wamid\n// (`canal_message_id`), que guardan `WHATSAPP · Enviar plantilla` y\n// `HUMANO · Enviar pendientes`. Las respuestas normales de Lucía no lo guardan, así que\n// esas no se marcan: van dentro de la ventana de 24 h y no pasan por facturación.\nconst cfg = $('Config (editar por tenant)').first().json;\nconst fallos = $('Code · Clasificar y normalizar').first().json.fallos || [];\nreturn fallos.map(f => ({ json: { ...f, directus_base_url: cfg.directus_base_url } }));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1360,
+        1100
+      ],
+      "id": "wa-estado-02",
+      "name": "Code · Un item por fallo"
+    },
+    {
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ $json.directus_base_url }}/items/conversation_messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ query: { filter: { canal_message_id: { _eq: $json.wamid } } }, data: { estado_envio: 'fallido', error: $json.error } }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "fullResponse": true
+            }
+          },
+          "timeout": 5000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1580,
+        1100
+      ],
+      "id": "wa-estado-03",
+      "name": "HTTP · Marcar fallido",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "__CRED_DIRECTUS__",
+          "name": "Directus"
+        }
+      }
     }
   ],
   "connections": {
@@ -806,6 +891,13 @@
         [
           {
             "node": "Responder 200 (eco)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Responder 200 (estado)",
             "type": "main",
             "index": 0
           }
@@ -1017,6 +1109,28 @@
         [
           {
             "node": "Execute · Eco del móvil",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Responder 200 (estado)": {
+      "main": [
+        [
+          {
+            "node": "Code · Un item por fallo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code · Un item por fallo": {
+      "main": [
+        [
+          {
+            "node": "HTTP · Marcar fallido",
             "type": "main",
             "index": 0
           }

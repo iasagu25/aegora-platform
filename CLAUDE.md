@@ -1643,8 +1643,14 @@ El primer cliente de pago (`jca`, `jca.aegora.es`, JCA Audiconsult) fijó el ord
    un estado `failed` con `131042 Business eligibility payment issue`. Los mensajes dentro de
    la ventana son `free_customer_service` y no pasan por facturación, así que no lo destapan.
    Se arregla en el Business Manager del cliente: Facturación y pagos -> la cuenta de
-   WhatsApp Business -> país y moneda (EUR) + método de pago. Ese estado `failed` solo se ve
-   abriendo la ejecución de `WHATSAPP · Adapter` (`motivo: status`) que llega tras el envío.
+   WhatsApp Business -> país y moneda (EUR) + método de pago (tras la moneda, el error pasó
+   a "errors related to your payment method": son dos pasos y Meta los cuenta por separado).
+   **Desde el 10/dic/2026 el adapter recoge esos `failed`** (`tipo: estado_fallido`) y pasa a
+   `fallido`, con el error de Meta, la fila de `conversation_messages` de ese `wamid`. Solo
+   las que lo guardan: plantillas y mensajes del gestor. Las respuestas normales de Lucía no
+   guardan `wamid`; van dentro de la ventana y no pasan por facturación.
+   Y si Lucía no contesta, la salida de Entry dice por qué en `motivo_silencio`
+   (`modo_humano`, `silencio_movil`, `duplicado`), a la vista en la ejecución del adapter.
 
 Lo que salió por ser el primer tenant creado en semanas: `create-tenant.sh` no exportaba
 `TENANT_SECRETS_DIR`, que usa la plantilla del manifiesto de backup desde el 20/sep, y
