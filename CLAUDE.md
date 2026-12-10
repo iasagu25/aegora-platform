@@ -1792,9 +1792,13 @@ En Microsoft no hay revisión equivalente: es *publisher verification* (alta en 
 partners + verificar dominio), que solo quita el aviso de "app no verificada".
 Casi todo eso —dominio, home, términos, política de privacidad real— **hace falta igualmente**
 como empresa. El aviso de privacidad de Lucía ya apunta a la política real
-(`https://aegora.es/politica-privacidad`), la misma para todos los tenants; sigue
-siendo el token `__PRIVACY_POLICY_URL__` por si algún negocio acaba teniendo la
-suya, y entonces se pone `PRIVACY_POLICY_URL` en su `tenant.env`.
+(`https://aegora.es/politica-privacidad`) por defecto; es el token `__PRIVACY_POLICY_URL__`
+y un negocio con la suya pone `PRIVACY_POLICY_URL` en su `tenant.env` (con
+`set-tenant-config.sh`) y renderiza los workflows. **`jca` tiene la suya desde el 10/dic/2026**
+(`https://jcaaudiconsult.com/politica-de-privacidad/`). El render solo cambia el botón del
+aviso en **WhatsApp** (`privacy_policy_url` del `Config` de Entry). En **webchat** el aviso
+lo pinta el widget con su atributo `data-privacy-url`, que pone **la página que lo
+incrusta** (la web del cliente, o su maqueta en `n8n/webchat/maquetas/`).
 **La web de `aegora.es` sale de este VPS desde el 22/oct/2026** (repo `aegora-web`, Astro
 estático; antes era GoHighLevel). La sirve `compose/caddy/sites/aegora-web.caddy`, la misma
 release en `aegora.es` y en `web.dev.aegora.es` (esta con `noindex`); `www` y las URLs viejas de
