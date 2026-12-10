@@ -1422,6 +1422,19 @@ esperar** (ni el turno del chat ni una llamada pagan el envío), y manda la plan
   persona no los recibe, **a todos los que los reciben**. "Recibir avisos" es el mismo
   interruptor que el resumen (`employees.whatsapp_notifications` + activo + teléfono): no
   hay ajuste nuevo. Mejor uno de más que nadie.
+- **Solo lo `urgent` sale en el momento; el resto se agrupa** (10/dic/2026, en prueba en
+  `dev`). `AVISO · Notas agrupadas` corre a las **13:00 y a las 17:00** (Madrid) y manda a
+  cada empleado `aegora_notas_agrupadas`: cuántas notas nuevas le tocan y la más reciente,
+  con la misma regla de a quién. Diez notas en un día eran diez plantillas pagadas.
+  - **Sin estado, a propósito**: cada envío cubre una franja fija -- el de las 13:00, de las
+    17:00 de ayer a las 13:00; el de las 17:00, de 13:00 a 17:00 -- y no hay campo
+    `avisada_at`. Un envío fallido se relanza a mano y coge la misma franja; relanzarlo
+    ANTES de la hora y que luego corra el de verdad avisa dos veces.
+  - Solo cuentan `source = ai`, `pending` y no `urgent`: las del panel no avisan (no se
+    crean tareas ahí de momento) y las urgentes ya salieron.
+  - La regla de "también si vence antes del siguiente envío" se descartó: una nota normal
+    de las 10:00 con plazo a las 12:00 llega a las 13:00. Si molesta, Lucía tiene que
+    marcarla `urgent`, no complicar el envío.
 - **El resumen de las 8:00 cuenta ahora también las tareas sin asignar**, para todos.
 - **Con UN solo empleado activo, toda tarea nueva es suya** (1/dic/2026): un trigger
   `BEFORE INSERT` (`directus/sql/tasks-asignar-unico-empleado.sql`) rellena `assignee_id`

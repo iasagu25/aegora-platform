@@ -1,0 +1,336 @@
+{
+  "id": "aegoraAvisoNotasAgrupadas",
+  "name": "AVISO · Notas agrupadas",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 13,17 * * *"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -700,
+        0
+      ],
+      "id": "aegora-na-01",
+      "name": "A las 13:00 y a las 17:00"
+    },
+    {
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": true,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "r1",
+              "name": "tenant",
+              "type": "string",
+              "value": "__TENANT_ID__"
+            },
+            {
+              "id": "r2",
+              "name": "directus_base_url",
+              "type": "string",
+              "value": "__DIRECTUS_BASE_URL__"
+            },
+            {
+              "id": "r3",
+              "name": "tenant_timezone",
+              "type": "string",
+              "value": "Europe/Madrid"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -480,
+        0
+      ],
+      "id": "aegora-na-02",
+      "name": "Config (editar por tenant)"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Qué notas entran en este envío. La franja es FIJA y sale de la hora, no de \"desde la\n// última vez que se avisó\": así no hace falta guardar estado en ninguna parte, y un envío\n// que falle se puede relanzar a mano dentro de la misma franja.\n//   envío de las 13:00 -> notas creadas desde las 17:00 de ayer hasta las 13:00\n//   envío de las 17:00 -> notas creadas desde las 13:00 hasta las 17:00\n// Relanzarlo a otra hora usa la franja de la mitad del día en que cae (antes de las 15:00,\n// la de las 13:00). Ojo: relanzarlo ANTES de la hora del envío y que luego corra el de\n// verdad avisa dos veces de lo mismo.\n// En la zona del negocio, no en UTC: las 13:00 de Madrid son las 12:00 o las 11:00 UTC.\nconst c = $json;\nconst tz = c.tenant_timezone || 'Europe/Madrid';\nconst ahora = DateTime.now().setZone(tz);\nconst a = (h) => ahora.set({ hour: h, minute: 0, second: 0, millisecond: 0 });\nconst [desde, hasta, envio] = ahora.hour < 15\n  ? [a(17).minus({ days: 1 }), a(13), '13:00']\n  : [a(13), a(17), '17:00'];\nreturn [{ json: { ...c, tz, envio,\n  desde: desde.toUTC().toISO(),\n  hasta: hasta.toUTC().toISO(),\n} }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -260,
+        0
+      ],
+      "id": "aegora-na-03",
+      "name": "Code · Franja"
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Code · Franja').first().json.directus_base_url }}/items/employees",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "specifyQuery": "json",
+        "jsonQuery": "={{ JSON.stringify({ filter: JSON.stringify({ status: { _eq: 'active' }, whatsapp_notifications: { _eq: true } }), fields: 'id,first_name,phone,phone_normalized', limit: -1 }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "fullResponse": true
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -40,
+        0
+      ],
+      "id": "aegora-na-04",
+      "name": "HTTP · Empleados",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "__CRED_DIRECTUS__",
+          "name": "Directus"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Code · Franja').first().json.directus_base_url }}/items/tasks",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "specifyQuery": "json",
+        "jsonQuery": "={{ JSON.stringify({ filter: JSON.stringify({ status: { _eq: 'pending' }, source: { _eq: 'ai' }, priority: { _neq: 'urgent' }, created_at: { _gte: $('Code · Franja').first().json.desde, _lt: $('Code · Franja').first().json.hasta } }), fields: 'id,title,assignee_id,created_at,contact_id.first_name,contact_id.last_name,contact_id.company', sort: '-created_at', limit: -1 }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "fullResponse": true
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        180,
+        0
+      ],
+      "id": "aegora-na-05",
+      "name": "HTTP · Notas de la franja",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "__CRED_DIRECTUS__",
+          "name": "Directus"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Un aviso POR EMPLEADO con las notas que le tocan, con la misma regla que el aviso\n// inmediato (AVISO · Tarea al equipo): las asignadas a quien recibe avisos, a esa persona;\n// las que no tienen a nadie, o cuya persona no recibe avisos, a TODOS los que los reciben.\n// Las urgentes no entran: esas ya salieron en el momento.\n//\n// Si una consulta falla, falla A LA VISTA (como el resumen de las 8:00): un \"no hay notas\"\n// por un 403 es justo el silencio que esto viene a quitar.\nconst f = $('Code · Franja').first().json;\nconst lista = (nombre) => {\n  const r = $(nombre).first().json || {};\n  const code = r.statusCode || 0;\n  if (code < 200 || code >= 300) {\n    const msg = (r.body && r.body.errors && r.body.errors[0] && r.body.errors[0].message) || code;\n    throw new Error(`${nombre}: Directus devolvió ${code} (${msg})`);\n  }\n  return (r.body && r.body.data) || [];\n};\nconst empleados = lista('HTTP · Empleados');\nconst notas = lista('HTTP · Notas de la franja');   // ya vienen de la más reciente a la más vieja\n\nif (!notas.length) {\n  return [{ json: { _nadie: true, motivo: 'sin_notas', envio: f.envio, desde: f.desde, hasta: f.hasta } }];\n}\n\n// Meta rechaza en una variable saltos de línea, tabuladores, más de 4 espacios seguidos y\n// el valor vacío. Se aplana y se recorta.\nconst plano = (v, max) => {\n  const s = (v === undefined || v === null ? '' : String(v)).replace(/\\s+/g, ' ').trim();\n  return s.length > max ? s.slice(0, max - 1).trimEnd() + '…' : s;\n};\nconst idDe = (x) => (x && typeof x === 'object') ? x.id : x;\nconst resumen = (t) => {\n  const c = (t.contact_id && typeof t.contact_id === 'object') ? t.contact_id : {};\n  const nombre = [c.first_name, c.last_name].filter(Boolean).join(' ');\n  const empresa = (c.company || '').trim();\n  const quien = nombre ? (empresa ? `${nombre} (${empresa})` : nombre) : (empresa || 'un cliente');\n  return plano(`${quien}: ${t.title || 'nota sin título'}`, 200);\n};\n\nconst receptores = empleados.filter((e) => e.phone_normalized || e.phone);\nconst reciben = new Set(receptores.map((e) => e.id));\nconst salida = [];\nfor (const e of receptores) {\n  const suyas = notas.filter((t) => {\n    const a = idDe(t.assignee_id);\n    return !a || a === e.id || !reciben.has(a);\n  });\n  if (!suyas.length) continue;\n  salida.push({ json: {\n    telefono: e.phone_normalized || e.phone,\n    plantilla: 'aegora_notas_agrupadas',\n    parametros: JSON.stringify([e.first_name || 'equipo', String(suyas.length), resumen(suyas[0])]),\n    contact_id: '',\n    _empleado: e.first_name || e.id,\n    _notas: suyas.length,\n  } });\n}\nif (!salida.length) {\n  return [{ json: { _nadie: true, motivo: receptores.length ? 'ninguna_le_toca_a_nadie' : 'nadie_recibe_avisos',\n    notas: notas.length, envio: f.envio } }];\n}\nreturn salida;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        400,
+        0
+      ],
+      "id": "aegora-na-06",
+      "name": "Code · Avisos"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "q1",
+              "operator": {
+                "type": "boolean",
+                "operation": "false",
+                "singleValue": true
+              },
+              "leftValue": "={{ $json._nadie === true }}",
+              "rightValue": ""
+            }
+          ]
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        620,
+        0
+      ],
+      "id": "aegora-na-07",
+      "name": "¿Hay a quién?"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "aegoraWhatsappPlantilla",
+          "mode": "id"
+        },
+        "mode": "each",
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "telefono": "={{ $json.telefono }}",
+            "plantilla": "={{ $json.plantilla }}",
+            "parametros": "={{ $json.parametros }}",
+            "contact_id": "={{ $json.contact_id }}"
+          },
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        840,
+        -100
+      ],
+      "id": "aegora-na-08",
+      "name": "Execute · WhatsApp plantilla",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Una línea con lo que ha pasado en este envío: a quién, cuántas notas y qué falló. Es lo\n// que se mira cuando alguien dice \"no me ha llegado el aviso de las 13:00\".\nconst f = $('Code · Franja').first().json;\nconst items = $input.all().map((i) => i.json);\nif (items.length === 1 && items[0]._nadie) {\n  return [{ json: { envio: f.envio, desde: f.desde, hasta: f.hasta, enviados: 0, motivo: items[0].motivo } }];\n}\nconst avisos = $('Code · Avisos').all().map((i) => i.json);\nreturn [{ json: { envio: f.envio, desde: f.desde, hasta: f.hasta,\n  enviados: items.filter((x) => x.enviado).length,\n  a: avisos.map((a) => `${a._empleado} (${a._notas})`),\n  fallidos: items.filter((x) => !x.enviado).map((x) => x.error || x.motivo || 'desconocido'),\n} }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1060,
+        0
+      ],
+      "id": "aegora-na-09",
+      "name": "Code · Balance"
+    }
+  ],
+  "connections": {
+    "A las 13:00 y a las 17:00": {
+      "main": [
+        [
+          {
+            "node": "Config (editar por tenant)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config (editar por tenant)": {
+      "main": [
+        [
+          {
+            "node": "Code · Franja",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code · Franja": {
+      "main": [
+        [
+          {
+            "node": "HTTP · Empleados",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP · Empleados": {
+      "main": [
+        [
+          {
+            "node": "HTTP · Notas de la franja",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP · Notas de la franja": {
+      "main": [
+        [
+          {
+            "node": "Code · Avisos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code · Avisos": {
+      "main": [
+        [
+          {
+            "node": "¿Hay a quién?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Hay a quién?": {
+      "main": [
+        [
+          {
+            "node": "Execute · WhatsApp plantilla",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Code · Balance",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute · WhatsApp plantilla": {
+      "main": [
+        [
+          {
+            "node": "Code · Balance",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Madrid",
+    "saveDataErrorExecution": "all"
+  }
+}

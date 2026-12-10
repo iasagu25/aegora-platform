@@ -250,7 +250,7 @@
       }
     },
     {
-      "cuando": "Aviso a un EMPLEADO (no a un cliente) de que Lucía acaba de anotar una tarea: algo que pidió un cliente y que ella no podía resolver. Va a quien la tenga asignada y, si no hay nadie, a todos los que reciben avisos (employees.whatsapp_notifications). Es de utilidad porque se refiere a una petición concreta de un cliente. La dispara AVISO · Tarea al equipo.",
+      "cuando": "Aviso a un EMPLEADO (no a un cliente) de que Lucía acaba de anotar una tarea URGENTE (las demás van en aegora_notas_agrupadas): algo que pidió un cliente y que ella no podía resolver. Va a quien la tenga asignada y, si no hay nadie, a todos los que reciben avisos (employees.whatsapp_notifications). Es de utilidad porque se refiere a una petición concreta de un cliente. La dispara AVISO · Tarea al equipo.",
       "variables": [
         "cliente (nombre y empresa, o 'un cliente')",
         "canal: WhatsApp, teléfono o el chat de la web",
@@ -270,6 +270,34 @@
                   "Ana García (Gestoría García)",
                   "WhatsApp",
                   "Enviar presupuesto de la declaración de la renta"
+                ]
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "cuando": "Aviso agrupado a un EMPLEADO (no a un cliente), a las 13:00 y a las 17:00, de las notas que Lucía ha anotado desde el envío anterior: peticiones concretas de clientes que ella no podía resolver. Una sola plantilla con cuántas son y la más reciente, en vez de una por nota. Es de utilidad porque se refiere a peticiones concretas de clientes, y la más reciente va nombrada para que el mensaje ancle en una. La dispara AVISO · Notas agrupadas; las urgentes salen al momento con aegora_aviso_tarea.",
+      "variables": [
+        "nombre del empleado",
+        "número de notas nuevas",
+        "la más reciente: cliente y asunto"
+      ],
+      "meta": {
+        "name": "aegora_notas_agrupadas",
+        "language": "es",
+        "category": "UTILITY",
+        "components": [
+          {
+            "type": "BODY",
+            "text": "Hola, {{1}}. Lucía ha anotado notas nuevas de clientes que esperan respuesta:\n\nNotas nuevas: {{2}}\nLa más reciente: {{3}}\n\nLas tienes en el panel, en Tareas. Cuando estén resueltas, márcalas como hechas.",
+            "example": {
+              "body_text": [
+                [
+                  "Arturo",
+                  "3",
+                  "Ana García (Gestoría García): enviar presupuesto de la declaración de la renta"
                 ]
               ]
             }
