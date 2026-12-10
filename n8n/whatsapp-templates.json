@@ -250,26 +250,30 @@
       }
     },
     {
-      "cuando": "Aviso a un EMPLEADO (no a un cliente) de que Lucía acaba de anotar una tarea URGENTE (las demás van en aegora_notas_agrupadas): algo que pidió un cliente y que ella no podía resolver. Va a quien la tenga asignada y, si no hay nadie, a todos los que reciben avisos (employees.whatsapp_notifications). Es de utilidad porque se refiere a una petición concreta de un cliente. La dispara AVISO · Tarea al equipo.",
+      "cuando": "Aviso INMEDIATO a un EMPLEADO (no a un cliente) de una nota que Lucía acaba de anotar y que no puede esperar al envío agrupado: es urgente, o vence antes del siguiente envío (13:00 / 17:00). Va a quien la tenga asignada y, si no hay nadie, a todos los que reciben avisos (employees.whatsapp_notifications). Es de utilidad porque se refiere a una petición concreta de un cliente. La dispara AVISO · Tarea al equipo.",
       "variables": [
         "cliente (nombre y empresa, o 'un cliente')",
         "canal: WhatsApp, teléfono o el chat de la web",
-        "asunto de la tarea"
+        "asunto de la nota",
+        "prioridad: baja, normal, alta o urgente",
+        "plazo: 'hoy a las 12:00', 'mañana a las 13:00', 'jueves 11 de diciembre a las 10:00' o 'sin plazo'"
       ],
       "meta": {
-        "name": "aegora_aviso_tarea",
+        "name": "aegora_aviso_nota",
         "language": "es",
         "category": "UTILITY",
         "components": [
           {
             "type": "BODY",
-            "text": "Lucía ha anotado una tarea nueva de {{1}}, que contactó por {{2}}:\n\n{{3}}\n\nLa tienes en el panel, en Tareas. Cuando esté resuelta, márcala como hecha.",
+            "text": "Lucía ha anotado una nota de {{1}}, que contactó por {{2}}:\n\n{{3}}\n\nPrioridad: {{4}}\nPlazo: {{5}}\n\nLa tienes en el panel, en Tareas. Cuando esté resuelta, márcala como hecha.",
             "example": {
               "body_text": [
                 [
                   "Ana García (Gestoría García)",
                   "WhatsApp",
-                  "Enviar presupuesto de la declaración de la renta"
+                  "Enviar presupuesto de la declaración de la renta",
+                  "urgente",
+                  "hoy a las 12:00"
                 ]
               ]
             }
@@ -278,26 +282,28 @@
       }
     },
     {
-      "cuando": "Aviso agrupado a un EMPLEADO (no a un cliente), a las 13:00 y a las 17:00, de las notas que Lucía ha anotado desde el envío anterior: peticiones concretas de clientes que ella no podía resolver. Una sola plantilla con cuántas son y la más reciente, en vez de una por nota. Es de utilidad porque se refiere a peticiones concretas de clientes, y la más reciente va nombrada para que el mensaje ancle en una. La dispara AVISO · Notas agrupadas; las urgentes salen al momento con aegora_aviso_tarea.",
+      "cuando": "Aviso AGRUPADO a un EMPLEADO (no a un cliente), a las 13:00 y a las 17:00, de las notas que Lucía ha anotado desde el envío anterior y que no salieron al momento. Una sola plantilla con cuántas son, cuántas de prioridad alta y la más urgente, en vez de una por nota. Es de utilidad porque se refiere a peticiones concretas de clientes, y la más urgente va nombrada para que el mensaje ancle en una. La dispara AVISO · Notas agrupadas.",
       "variables": [
         "nombre del empleado",
         "número de notas nuevas",
-        "la más reciente: cliente y asunto"
+        "cuántas son de prioridad alta",
+        "la más urgente: cliente, asunto, prioridad y plazo"
       ],
       "meta": {
-        "name": "aegora_notas_agrupadas",
+        "name": "aegora_notas_nuevas",
         "language": "es",
         "category": "UTILITY",
         "components": [
           {
             "type": "BODY",
-            "text": "Hola, {{1}}. Lucía ha anotado notas nuevas de clientes que esperan respuesta:\n\nNotas nuevas: {{2}}\nLa más reciente: {{3}}\n\nLas tienes en el panel, en Tareas. Cuando estén resueltas, márcalas como hechas.",
+            "text": "Hola, {{1}}. Lucía ha anotado notas nuevas de clientes que esperan respuesta:\n\nNotas nuevas: {{2}}\nDe prioridad alta: {{3}}\nLa más urgente: {{4}}\n\nLas tienes en el panel, en Tareas. Cuando estén resueltas, márcalas como hechas.",
             "example": {
               "body_text": [
                 [
                   "Arturo",
                   "3",
-                  "Ana García (Gestoría García): enviar presupuesto de la declaración de la renta"
+                  "1",
+                  "Ana García (Gestoría García): presupuesto de la renta · prioridad alta · jueves 11 de diciembre a las 12:00"
                 ]
               ]
             }
@@ -373,6 +379,14 @@
     {
       "name": "aegora_seguimiento",
       "por_que": "Meta la reclasificó de UTILITY a MARKETING el 21/sep/2026, y con razón: decía 'te escribimos sobre {{2}}, responde y seguimos donde lo dejamos', sin nombrar ninguna transacción. Retomar una conversación porque sí ES marketing; no hay redacción que lo arregle. Se sustituye por aegora_gestion_lista, que sí ancla en algo que el cliente pidió. Sigue existiendo en los WABA donde se creó -- el script no borra nunca -- y ahí aparecerá en el bloque de 'no son nuestras'."
+    },
+    {
+      "name": "aegora_aviso_tarea",
+      "por_que": "Sustituida el 10/dic/2026 por aegora_aviso_nota, que añade prioridad y plazo. Ya no sale para todas las notas sino solo para las que no pueden esperar al envío agrupado. Sigue existiendo en los WABA donde se creó -- el script no borra nunca."
+    },
+    {
+      "name": "aegora_notas_agrupadas",
+      "por_que": "Solo llegó a crearse en dev (10/dic/2026), pendiente de aprobación, antes de decidir que el aviso agrupado lleve prioridad y plazo y nombre la nota más urgente y no la más reciente. Sustituida por aegora_notas_nuevas."
     }
   ]
 }

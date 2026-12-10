@@ -1422,10 +1422,21 @@ esperar** (ni el turno del chat ni una llamada pagan el envío), y manda la plan
   persona no los recibe, **a todos los que los reciben**. "Recibir avisos" es el mismo
   interruptor que el resumen (`employees.whatsapp_notifications` + activo + teléfono): no
   hay ajuste nuevo. Mejor uno de más que nadie.
-- **Solo lo `urgent` sale en el momento; el resto se agrupa** (10/dic/2026, en prueba en
-  `dev`). `AVISO · Notas agrupadas` corre a las **13:00 y a las 17:00** (Madrid) y manda a
-  cada empleado `aegora_notas_agrupadas`: cuántas notas nuevas le tocan y la más reciente,
-  con la misma regla de a quién. Diez notas en un día eran diez plantillas pagadas.
+- **Solo sale en el momento lo que no puede esperar; el resto se agrupa** (10/dic/2026, en
+  prueba en `dev`). Al momento (`aegora_aviso_nota`, con prioridad y plazo): lo `urgent` y
+  lo que **vence antes del siguiente envío agrupado o a su misma hora**. El resto, en
+  `AVISO · Notas agrupadas`, a las **13:00 y a las 17:00** (Madrid): `aegora_notas_nuevas`
+  a cada empleado con cuántas le tocan, cuántas de prioridad alta y **la más urgente**
+  (prioridad, luego plazo), con la misma regla de a quién. Diez notas en un día eran diez
+  plantillas pagadas. `aegora_aviso_tarea` queda retirada.
+  - "Siguiente envío" = el primer 13:00 o 17:00 posterior. Para una nota de la franja de
+    un envío, su siguiente envío es ESE, así que el agrupado excluye por consulta
+    (`due_at` nulo o posterior a `hasta`) justo lo que el inmediato ya mandó. Las dos
+    reglas tienen que cambiar juntas.
+- **Lucía pide el plazo de cada nota** (`falta_plazo`, o `fecha_limite` dentro de
+  `falta_identidad`), salvo si es urgente. "No corre prisa" viaja como
+  `fecha_limite: "sin_plazo"`, como `empresa: "ninguna"`: obligar a dar una fecha haría
+  que el agente se la inventara.
   - **Sin estado, a propósito**: cada envío cubre una franja fija -- el de las 13:00, de las
     17:00 de ayer a las 13:00; el de las 17:00, de 13:00 a 17:00 -- y no hay campo
     `avisada_at`. Un envío fallido se relanza a mano y coge la misma franja; relanzarlo
