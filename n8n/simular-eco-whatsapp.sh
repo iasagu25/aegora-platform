@@ -16,6 +16,10 @@ IFS=$'\n\t'
 # tenant (como hace Meta) y lo manda al webhook público. Así se prueba el camino
 # entero -- firma, clasificación, silencio, bandeja y memoria -- sin móvil.
 #
+# Con --fallo simula en cambio un estado `failed` de Meta para un mensaje ya enviado
+# (el que no se entrega por facturación, 131042): el número de pruebas tampoco falla
+# nunca por eso. Sirve para ver la fila de la bandeja pasar a `fallido`.
+#
 # Sin --apply solo enseña lo que mandaría (sin secretos).
 # =============================================================================
 
@@ -24,6 +28,7 @@ readonly TENANTS_ROOT="/opt/aegora/tenants"
 TENANT=""
 TELEFONO=""
 TEXTO=""
+FALLO=""
 APPLY=false
 
 log() { printf '[%s] %s\n' "$(date --iso-8601=seconds)" "$*"; }
@@ -33,9 +38,12 @@ usage() {
   cat <<'EOF'
 Uso:
   simular-eco-whatsapp.sh --tenant TENANT --telefono 346XXXXXXXX --texto "..." [--apply]
+  simular-eco-whatsapp.sh --tenant TENANT --fallo WAMID [--apply]
 
   --telefono   El CLIENTE, en E.164 sin '+' (como lo manda Meta en `to`).
   --texto      Lo que "escribió" el negocio desde el móvil.
+  --fallo      En vez de un eco, un estado `failed` (131042) para ese wamid: el
+               `canal_message_id` de una plantilla o un mensaje del gestor ya enviados.
 
 Sin --apply:  enseña URL y cuerpo, no envía nada.
 Con --apply:  lo firma con WHATSAPP_APP_SECRET y lo manda al webhook del tenant.
@@ -51,6 +59,7 @@ while [[ $# -gt 0 ]]; do
     --tenant)   [[ $# -ge 2 ]] || fail "Falta valor para --tenant.";   TENANT="$2";   shift 2 ;;
     --telefono) [[ $# -ge 2 ]] || fail "Falta valor para --telefono."; TELEFONO="$2"; shift 2 ;;
     --texto)    [[ $# -ge 2 ]] || fail "Falta valor para --texto.";    TEXTO="$2";    shift 2 ;;
+    --fallo)    [[ $# -ge 2 ]] || fail "Falta valor para --fallo.";    FALLO="$2";    shift 2 ;;
     --apply)    APPLY=true; shift ;;
     --help|-h)  usage; exit 0 ;;
     *) fail "Opción desconocida: $1" ;;
@@ -59,9 +68,14 @@ done
 
 [[ -n "$TENANT" ]] || fail "Falta --tenant."
 [[ "$TENANT" =~ ^[a-z][a-z0-9-]{2,30}$ ]] || fail "Tenant inválido: ${TENANT}"
-TELEFONO="${TELEFONO#+}"
-[[ "$TELEFONO" =~ ^[0-9]{8,15}$ ]] || fail "--telefono tiene que ser E.164 sin '+', p.ej. 34611222333."
-[[ -n "$TEXTO" ]] || fail "Falta --texto."
+if [[ -n "$FALLO" ]]; then
+  [[ "$FALLO" =~ ^wamid\.[A-Za-z0-9+/=._-]+$ ]] || fail "--fallo espera un wamid (wamid.XXXX)."
+  [[ -z "$TELEFONO$TEXTO" ]] || fail "--fallo no va con --telefono ni --texto."
+else
+  TELEFONO="${TELEFONO#+}"
+  [[ "$TELEFONO" =~ ^[0-9]{8,15}$ ]] || fail "--telefono tiene que ser E.164 sin '+', p.ej. 34611222333."
+  [[ -n "$TEXTO" ]] || fail "Falta --texto."
+fi
 command -v curl >/dev/null 2>&1 || fail "Falta curl."
 command -v openssl >/dev/null 2>&1 || fail "Falta openssl."
 command -v python3 >/dev/null 2>&1 || fail "Falta python3."
@@ -86,8 +100,23 @@ URL="https://${WEBHOOK_HOST}/webhook/whatsapp"
 # El cuerpo, con la forma de la referencia de Meta para `smb_message_echoes`. El
 # `from` es el número del negocio; aquí no importa (el adapter no lo mira) y se
 # deja un marcador. Se firma ESTE texto exacto: re-serializarlo rompería la firma.
-CUERPO="$(TELEFONO="$TELEFONO" TEXTO="$TEXTO" PNID="$WHATSAPP_PHONE_NUMBER_ID" python3 -c '
+CUERPO="$(TELEFONO="$TELEFONO" TEXTO="$TEXTO" FALLO="$FALLO" PNID="$WHATSAPP_PHONE_NUMBER_ID" python3 -c '
 import json, os, time, uuid
+if os.environ["FALLO"]:
+  # Forma del estado `failed` que manda Meta (copiada de uno real de jca, 10/dic/2026).
+  print(json.dumps({
+    "object": "whatsapp_business_account",
+    "entry": [{"id": "simulado", "changes": [{"field": "messages", "value": {
+      "messaging_product": "whatsapp",
+      "metadata": {"display_phone_number": "simulado", "phone_number_id": os.environ["PNID"]},
+      "statuses": [{
+        "id": os.environ["FALLO"], "status": "failed",
+        "timestamp": str(int(time.time())), "recipient_id": "simulado",
+        "errors": [{"code": 131042, "title": "Business eligibility payment issue",
+          "message": "Business eligibility payment issue",
+          "error_data": {"details": "SIMULADO: Message failed to send because there were one or more errors related to your payment method."}}]}]}}]}]},
+    ensure_ascii=False, separators=(",", ":")))
+  raise SystemExit
 print(json.dumps({
   "object": "whatsapp_business_account",
   "entry": [{"id": "simulado", "changes": [{"field": "smb_message_echoes", "value": {
@@ -116,4 +145,9 @@ CODIGO="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 -X POST "$URL" \
 
 log "Respuesta del webhook: HTTP ${CODIGO}"
 [[ "$CODIGO" == "200" ]] || fail "El webhook no contestó 200."
-log "Mira en n8n la ejecución de 'WHATSAPP · Eco del móvil' (su salida dice silencio_hasta)."
+if [[ -n "$FALLO" ]]; then
+  log "Mira en n8n la ejecución de 'WHATSAPP · Adapter' (tipo estado_fallido, salida de 'HTTP · Marcar fallido')"
+  log "y en la bandeja: ese mensaje en 'Fallido' con el error de Meta."
+else
+  log "Mira en n8n la ejecución de 'WHATSAPP · Eco del móvil' (su salida dice silencio_hasta)."
+fi
