@@ -10,6 +10,11 @@
    (rol *Administrar aplicación*) **y el WABA** (control total) — hacen falta
    las dos. Generar token con caducidad *Nunca* y permisos
    `whatsapp_business_messaging` + `whatsapp_business_management`.
+   Si al generarlo dice **"No hay permisos disponibles. Asigna un rol de app al
+   usuario del sistema"**, es que la app del tenant no está entre sus activos (si
+   ni siquiera sale para asignar, no está en el portfolio: Cuentas -> Apps ->
+   Agregar). Y tras asignarla **hay que esperar unos minutos**: el aviso sigue
+   saliendo un rato aunque ya esté bien (`demo`, 10/dic/2026).
 2. Guardar en `/opt/aegora/tenants/<tenant>/secrets/whatsapp.env` (root, 600):
    `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_WABA_ID`,
    `WHATSAPP_VERIFY_TOKEN` (te lo inventas: `openssl rand -hex 16`),
