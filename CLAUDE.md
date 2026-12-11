@@ -1490,6 +1490,12 @@ es feo. La siguiente fase es reconocer los teléfonos de los empleados en el ada
 desviarlos a un flujo determinista que mande el detalle del día como texto libre (su
 respuesta ya ha abierto la ventana de 24 h). Ese detalle tiene que salir de consultas, no
 redactado por un modelo.
+**Decidido (11/dic/2026): a los empleados NUNCA se les manda por WhatsApp el teléfono del
+cliente**, solo el enlace a la nota en el panel. El móvil del empleado suele ser el personal:
+al pulsar un número no se puede garantizar con qué SIM sale la llamada (depende de cómo
+tenga configurado el móvil), y WhatsApp ofrece además "Chatear con…" y la llamada de
+WhatsApp, que salen desde su cuenta personal. Un toque equivocado y el cliente tiene su
+número, sin vuelta atrás. El botón **Llamar** del panel se queda (decisión del usuario).
 
 ### Recordatorio de la víspera (11/nov/2026, en prueba en `dev`)
 `RECORDATORIO · Citas de mañana` manda cada día a las 10:00 (Madrid) la plantilla
