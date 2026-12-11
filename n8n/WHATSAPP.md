@@ -27,6 +27,10 @@
      móvil), suscribir también **`smb_message_echoes`**: es lo que nos dice que
      alguien ha contestado desde el móvil, y sin él Lucía contesta encima de esa
      persona. Ver "Coexistencia" en `CLAUDE.md`.
+   - Con coexistencia, también **`account_update`**: es como nos enteramos de que Meta ha
+     desconectado el número de la API (la app del móvil ~14 días sin abrirse, cambio de
+     móvil...). Sin él Lucía se queda muda y nadie lo sabe. Lo recoge el adapter y avisa
+     por correo `AVISO · Cuenta de WhatsApp`.
 
 ## Número de pruebas de Meta (para `dev`)
 

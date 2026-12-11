@@ -20,6 +20,10 @@ IFS=$'\n\t'
 # (el que no se entrega por facturación, 131042): el número de pruebas tampoco falla
 # nunca por eso. Sirve para ver la fila de la bandeja pasar a `fallido`.
 #
+# Con --cuenta simula un cambio de la cuenta (`account_update`): ACCOUNT_OFFBOARDED es
+# el número desconectado de la API (coexistencia), ACCOUNT_RECONNECTED su vuelta. Manda
+# de verdad el correo de aviso, marcado [SIMULADO].
+#
 # Sin --apply solo enseña lo que mandaría (sin secretos).
 # =============================================================================
 
@@ -29,6 +33,8 @@ TENANT=""
 TELEFONO=""
 TEXTO=""
 FALLO=""
+CUENTA=""
+MOTIVO=""
 APPLY=false
 
 log() { printf '[%s] %s\n' "$(date --iso-8601=seconds)" "$*"; }
@@ -39,6 +45,7 @@ usage() {
 Uso:
   simular-eco-whatsapp.sh --tenant TENANT --telefono 346XXXXXXXX --texto "..." [--apply]
   simular-eco-whatsapp.sh --tenant TENANT --fallo WAMID [--apply]
+  simular-eco-whatsapp.sh --tenant TENANT --cuenta EVENTO [--motivo MOTIVO] [--apply]
 
   --telefono   El CLIENTE, en E.164 sin '+' (como lo manda Meta en `to`).
   --texto      Lo que "escribió" el negocio desde el móvil.
@@ -60,6 +67,8 @@ while [[ $# -gt 0 ]]; do
     --telefono) [[ $# -ge 2 ]] || fail "Falta valor para --telefono."; TELEFONO="$2"; shift 2 ;;
     --texto)    [[ $# -ge 2 ]] || fail "Falta valor para --texto.";    TEXTO="$2";    shift 2 ;;
     --fallo)    [[ $# -ge 2 ]] || fail "Falta valor para --fallo.";    FALLO="$2";    shift 2 ;;
+    --cuenta)   [[ $# -ge 2 ]] || fail "Falta valor para --cuenta.";   CUENTA="$2";   shift 2 ;;
+    --motivo)   [[ $# -ge 2 ]] || fail "Falta valor para --motivo.";   MOTIVO="$2";   shift 2 ;;
     --apply)    APPLY=true; shift ;;
     --help|-h)  usage; exit 0 ;;
     *) fail "Opción desconocida: $1" ;;
@@ -68,7 +77,11 @@ done
 
 [[ -n "$TENANT" ]] || fail "Falta --tenant."
 [[ "$TENANT" =~ ^[a-z][a-z0-9-]{2,30}$ ]] || fail "Tenant inválido: ${TENANT}"
-if [[ -n "$FALLO" ]]; then
+if [[ -n "$CUENTA" ]]; then
+  [[ "$CUENTA" =~ ^[A-Z_]+$ ]] || fail "--cuenta espera un evento de Meta en mayúsculas (ACCOUNT_OFFBOARDED, ACCOUNT_RECONNECTED, PARTNER_REMOVED)."
+  [[ -z "$MOTIVO" || "$MOTIVO" =~ ^[A-Z_]+$ ]] || fail "--motivo espera un motivo de Meta en mayúsculas (PRIMARY_INACTIVITY...)."
+  [[ -z "$TELEFONO$TEXTO$FALLO" ]] || fail "--cuenta no va con --telefono, --texto ni --fallo."
+elif [[ -n "$FALLO" ]]; then
   [[ "$FALLO" =~ ^wamid\.[A-Za-z0-9+/=._-]+$ ]] || fail "--fallo espera un wamid (wamid.XXXX)."
   [[ -z "$TELEFONO$TEXTO" ]] || fail "--fallo no va con --telefono ni --texto."
 else
@@ -100,8 +113,18 @@ URL="https://${WEBHOOK_HOST}/webhook/whatsapp"
 # El cuerpo, con la forma de la referencia de Meta para `smb_message_echoes`. El
 # `from` es el número del negocio; aquí no importa (el adapter no lo mira) y se
 # deja un marcador. Se firma ESTE texto exacto: re-serializarlo rompería la firma.
-CUERPO="$(TELEFONO="$TELEFONO" TEXTO="$TEXTO" FALLO="$FALLO" PNID="$WHATSAPP_PHONE_NUMBER_ID" python3 -c '
+CUERPO="$(TELEFONO="$TELEFONO" TEXTO="$TEXTO" FALLO="$FALLO" CUENTA="$CUENTA" MOTIVO="$MOTIVO" WABA="${WHATSAPP_WABA_ID:-simulado}" PNID="$WHATSAPP_PHONE_NUMBER_ID" python3 -c '
 import json, os, time, uuid
+if os.environ["CUENTA"]:
+  # Forma de `account_update` de la documentación de Meta (coexistencia): solo `event`, y
+  # `disconnection_info` en PARTNER_REMOVED. `simulado` marca el correo como [SIMULADO].
+  value = {"event": os.environ["CUENTA"], "simulado": True}
+  if os.environ["MOTIVO"]:
+    value["disconnection_info"] = {"reason": os.environ["MOTIVO"]}
+  print(json.dumps({"object": "whatsapp_business_account", "entry": [{"id": os.environ["WABA"],
+    "time": int(time.time()), "changes": [{"field": "account_update", "value": value}]}]},
+    ensure_ascii=False, separators=(",", ":")))
+  raise SystemExit
 if os.environ["FALLO"]:
   # Forma del estado `failed` que manda Meta (copiada de uno real de jca, 10/dic/2026).
   print(json.dumps({
@@ -145,7 +168,10 @@ CODIGO="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 -X POST "$URL" \
 
 log "Respuesta del webhook: HTTP ${CODIGO}"
 [[ "$CODIGO" == "200" ]] || fail "El webhook no contestó 200."
-if [[ -n "$FALLO" ]]; then
+if [[ -n "$CUENTA" ]]; then
+  log "Mira en n8n la ejecución de 'AVISO · Cuenta de WhatsApp' y el correo [SIMULADO]"
+  log "(al AVISO_RESERVAS_EMAIL del tenant y a equipo@aegora.es)."
+elif [[ -n "$FALLO" ]]; then
   log "Mira en n8n la ejecución de 'WHATSAPP · Adapter' (tipo estado_fallido, salida de 'HTTP · Marcar fallido')"
   log "y en la bandeja: ese mensaje en 'Fallido' con el error de Meta."
 else

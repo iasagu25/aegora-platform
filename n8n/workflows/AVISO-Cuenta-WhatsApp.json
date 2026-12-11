@@ -1,0 +1,183 @@
+{
+  "name": "AVISO · Cuenta de WhatsApp",
+  "nodes": [
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "evento"
+            },
+            {
+              "name": "motivo"
+            },
+            {
+              "name": "waba_id"
+            },
+            {
+              "name": "simulado"
+            },
+            {
+              "name": "detalle"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -420,
+        0
+      ],
+      "id": "acw-01",
+      "name": "Cambio en la cuenta"
+    },
+    {
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": true,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "acw-c1",
+              "name": "tenant",
+              "type": "string",
+              "value": "__TENANT_ID__"
+            },
+            {
+              "id": "acw-c2",
+              "name": "aviso_reservas_email",
+              "type": "string",
+              "value": "__AVISO_RESERVAS_EMAIL__"
+            },
+            {
+              "id": "acw-c3",
+              "name": "aviso_aegora_email",
+              "type": "string",
+              "value": "equipo@aegora.es"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -200,
+        0
+      ],
+      "id": "acw-02",
+      "name": "Config (editar por tenant)"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Aviso por CORREO de un cambio en la cuenta de WhatsApp del tenant. Por correo y no por\n// WhatsApp a propósito: si el número se ha desconectado, WhatsApp es justo lo que no funciona.\n// Va al negocio (AVISO_RESERVAS_EMAIL) y SIEMPRE a Aegora: reconectar suele necesitarnos.\n// Un evento que no conocemos va solo a Aegora, para verlo sin alarmar a nadie.\nconst i = $('Cambio en la cuenta').first().json;\nconst cfg = $('Config (editar por tenant)').first().json;\nconst txt = (v) => (v === undefined || v === null ? '' : String(v).trim());\nconst cab = (v) => txt(v).replace(/[\\r\\n]+/g, ' ');\nconst correoValido = (v) => /^[^\\s@<>,;\"]+@[^\\s@<>,;\"]+\\.[^\\s@<>,;\"]{2,}$/.test(v);\n\nconst evento = txt(i.evento).toUpperCase();\nconst motivo = txt(i.motivo).toUpperCase();\nconst simulado = i.simulado === true || i.simulado === 'true';\nconst tenant = txt(cfg.tenant);\n\nconst MOTIVOS = {\n  PRIMARY_INACTIVITY: 'la app de WhatsApp Business del móvil lleva unos 14 días sin abrirse',\n  COMPANION_INACTIVITY: 'un dispositivo vinculado lleva unos 30 días sin usarse',\n  USER_RE_REGISTERED: 'el número se ha vuelto a registrar en un móvil (cambio de móvil o reinstalación)',\n  CHANGE_NUMBER: 'se ha cambiado el número de la cuenta de WhatsApp Business',\n  BUSINESS_DOWNGRADE: 'el número se ha pasado a la app de WhatsApp normal (no Business)',\n  ACCOUNT_DISCONNECTED: 'WhatsApp ha desconectado la cuenta (por una sanción o porque se borró)',\n};\nconst explicacion = MOTIVOS[motivo] || (motivo ? `motivo indicado por Meta: ${motivo}` : '');\n\nconst DESCONEXION = ['ACCOUNT_OFFBOARDED', 'PARTNER_REMOVED'];\nlet tipo, asunto, lineas;\nif (DESCONEXION.includes(evento)) {\n  tipo = 'desconectado';\n  asunto = `Lucía ha dejado de recibir WhatsApp (${tenant})`;\n  lineas = [\n    'Meta ha desconectado vuestro número de WhatsApp de Lucía. Desde este momento Lucía no',\n    'recibe ni contesta los mensajes de WhatsApp: los clientes escriben y nadie les responde',\n    'automáticamente. La app de WhatsApp Business del móvil sigue funcionando con normalidad.',\n    '',\n    explicacion ? `Por qué: ${explicacion}.` : 'Meta no ha dicho el motivo.',\n    '',\n    'Qué hacer:',\n    '1. Abrid la app de WhatsApp Business en el móvil del negocio.',\n    '2. Muchas veces la conexión se recupera sola en unos minutos, y os llegará otro correo',\n    '   diciendo que Lucía vuelve a recibir mensajes.',\n    '3. Si en una hora no ha llegado ese correo, escribidnos: hay que volver a conectarlo.',\n    '',\n    'Mientras tanto, contestad desde el móvil a quien escriba.',\n  ];\n} else if (evento === 'ACCOUNT_RECONNECTED') {\n  tipo = 'reconectado';\n  asunto = `Lucía vuelve a recibir WhatsApp (${tenant})`;\n  lineas = [\n    'Vuestro número de WhatsApp vuelve a estar conectado a Lucía: ya recibe y contesta los',\n    'mensajes como siempre.',\n    '',\n    'Lo que escribieron los clientes mientras estuvo desconectado no le llegó a Lucía: si',\n    'alguno no tuvo respuesta desde el móvil, conviene contestarle.',\n  ];\n} else {\n  tipo = 'otro';\n  asunto = `Cambio en la cuenta de WhatsApp: ${cab(evento) || 'sin evento'} (${tenant})`;\n  lineas = [\n    'Meta ha avisado de un cambio en la cuenta de WhatsApp de este tenant que no tratamos',\n    'automáticamente. Solo informativo: revisar si afecta a Lucía.',\n  ];\n}\n\nlineas.push('', '--', `Tenant: ${tenant}`, `Evento: ${evento || '(vacío)'}`,\n  motivo ? `Motivo: ${motivo}` : null, `WABA: ${txt(i.waba_id) || '(desconocido)'}`,\n  `Detalle de Meta: ${txt(i.detalle)}`);\nlineas = lineas.filter((l) => l !== null);\n\nconst aegora = txt(cfg.aviso_aegora_email);\nconst negocio = tipo === 'otro' ? [] : String(cfg.aviso_reservas_email || '').split(',').map((s) => s.trim());\nconst destinos = [...new Set([...negocio, aegora].filter(correoValido))];\nif (!destinos.length) throw new Error('No hay ningún correo válido al que avisar.');\n\nconst b64 = (s) => Buffer.from(s, 'utf8').toString('base64');\nconst palabra = (s) => `=?UTF-8?B?${b64(s)}?=`;\nconst asuntoFinal = (simulado ? '[SIMULADO] ' : '') + cab(asunto);\nconst cabeceras = [\n  `To: ${destinos.join(', ')}`,\n  `Subject: ${palabra(asuntoFinal)}`,\n  'MIME-Version: 1.0',\n  'Content-Type: text/plain; charset=UTF-8',\n  'Content-Transfer-Encoding: base64',\n];\nconst cuerpo = b64(lineas.join('\\r\\n')).match(/.{1,76}/g).join('\\r\\n');\nconst mime = cabeceras.join('\\r\\n') + '\\r\\n\\r\\n' + cuerpo;\nconst raw = Buffer.from(mime, 'utf8').toString('base64').replace(/\\+/g, '-').replace(/\\//g, '_').replace(/=+$/, '');\nreturn [{ json: { raw, para: destinos, asunto: asuntoFinal, tipo } }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        20,
+        0
+      ],
+      "id": "acw-03",
+      "name": "Code · Correo"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://gmail.googleapis.com/gmail/v1/users/me/messages/send",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ raw: $json.raw }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "fullResponse": true
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        240,
+        0
+      ],
+      "id": "acw-04",
+      "name": "HTTP · Gmail enviar",
+      "credentials": {
+        "googleOAuth2Api": {
+          "id": "__CRED_GMAIL__",
+          "name": "Gmail"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Un aviso que no sale tiene que verse: la ejecución acaba en error, no en verde.\nconst r = $json ?? {};\nconst st = r.statusCode ?? 0;\nconst c = $('Code · Correo').first().json;\nif (st >= 200 && st < 300) {\n  return [{ json: { ok: true, id: (r.body && r.body.id) || null, tipo: c.tipo, para: c.para, asunto: c.asunto } }];\n}\nconst b = r.body || {};\nthrow new Error(`Gmail rechazó el aviso (${st}): ${(b.error && b.error.message) || JSON.stringify(b).slice(0, 300)}`);\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        460,
+        0
+      ],
+      "id": "acw-05",
+      "name": "Code · Resultado"
+    }
+  ],
+  "connections": {
+    "Cambio en la cuenta": {
+      "main": [
+        [
+          {
+            "node": "Config (editar por tenant)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config (editar por tenant)": {
+      "main": [
+        [
+          {
+            "node": "Code · Correo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code · Correo": {
+      "main": [
+        [
+          {
+            "node": "HTTP · Gmail enviar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP · Gmail enviar": {
+      "main": [
+        [
+          {
+            "node": "Code · Resultado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Madrid"
+  },
+  "id": "aegoraAvisoCuentaWhatsapp"
+}

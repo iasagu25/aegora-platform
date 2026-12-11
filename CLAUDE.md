@@ -949,6 +949,30 @@ campos del webhook); sin él no llega nada y Lucía contesta encima de la person
   ejecución dice cuál era (`motivo: campo <nombre>`).
 - **Probado en `ops` el 24/nov/2026**: los ecos llegan y se ven en la bandeja.
 
+### Si Meta desconecta el número, avisa un correo (11/dic/2026, en prueba en `dev`)
+Con coexistencia, Meta **saca el número de la API** si la app de WhatsApp Business del móvil
+pasa ~14 días sin abrirse (`PRIMARY_INACTIVITY`), si se registra en otro móvil, si cambia de
+número o si alguien lo desconecta desde la propia app. Desde ese momento Lucía no recibe
+nada, sin un solo error: simplemente nadie contesta.
+
+Meta lo avisa en el campo **`account_update`** del webhook (hay que suscribirlo en la app de
+Meta, como `smb_message_echoes`): `ACCOUNT_OFFBOARDED` o `PARTNER_REMOVED` al desconectar,
+`ACCOUNT_RECONNECTED` al volver (la reconexión tras un cambio de móvil suele ser sola y en
+minutos). El adapter lo clasifica como `tipo: cuenta` y `AVISO · Cuenta de WhatsApp` manda
+un **correo**, nunca un WhatsApp (es justo lo que no funciona), al `AVISO_RESERVAS_EMAIL`
+del tenant y siempre a `equipo@aegora.es`. Un evento de cuenta que no conocemos va solo a
+Aegora, para verlo sin alarmar al cliente.
+- Necesita la credencial `Gmail` **conectada** en el tenant: sin ella el aviso falla (a la
+  vista, en rojo), pero no llega a nadie.
+- Para probarlo sin móvil: `n8n/simular-eco-whatsapp.sh --tenant dev --cuenta
+  ACCOUNT_OFFBOARDED --motivo PRIMARY_INACTIVITY --apply` (el correo sale `[SIMULADO]`).
+- **Por confirmar en real**: que Meta mande `account_update` a una app propia (sin ser
+  Tech Provider) igual que a un partner. Se ve en la primera desconexión, o antes si
+  aparece en el adapter cualquier otro evento de cuenta.
+- Lo que esto NO hace todavía: avisar ANTES de que pase. No podemos saber cuándo se abrió
+  la app, solo cuándo alguien escribió desde ella (el eco), así que el recordatorio
+  preventivo sería "10 días sin ecos" y queda para otra tanda.
+
 ### Al acabar el silencio, Lucía retoma lo que quedó sin contestar (24/nov/2026, probado en `ops`)
 El caso que lo pidió: desde el móvil se le ofreció a un cliente "el jueves a las 12", el
 cliente dijo "sí" y nadie lo apuntó. Pasado el silencio Lucía no hacía nada, porque solo
@@ -1656,7 +1680,7 @@ El primer cliente de pago (`jca`, `jca.aegora.es`, JCA Audiconsult) fijó el ord
    asignados -> `secrets/whatsapp.env` (root, 600, los cinco `WHATSAPP_*`) -> credencial
    `WhatsApp` de n8n con el token de verdad -> `render-workflows.sh` **sobre el tag** (el PLAN
    tiene que decir `se rellenan desde`) -> **solo entonces** el webhook en Meta (`messages`, y
-   `smb_message_echoes` si hay coexistencia): Meta verifica contra el adapter ya renderizado
+   `smb_message_echoes` + `account_update` si hay coexistencia): Meta verifica contra el adapter ya renderizado
    -> `subscribed_apps` -> `whatsapp-templates.sh` (`OK`, no `AJENO`) -> mensaje de prueba.
    Hasta el 30/nov el PLAN de `actualizar-tenant.sh` decía "secretos completos" en un tenant
    **sin** `whatsapp.env`: solo avisaba de los incompletos, no de los que no existen.
