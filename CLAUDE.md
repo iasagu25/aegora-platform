@@ -963,7 +963,9 @@ un **correo**, nunca un WhatsApp (es justo lo que no funciona), al `AVISO_RESERV
 del tenant y siempre a `equipo@aegora.es`. Un evento de cuenta que no conocemos va solo a
 Aegora, para verlo sin alarmar al cliente.
 - Necesita la credencial `Gmail` **conectada** en el tenant: sin ella el aviso falla (a la
-  vista, en rojo), pero no llega a nadie.
+  vista, en rojo), pero no llega a nadie. Se conecta con `equipo@aegora.es` (scope solo
+  `gmail.send`), también en un tenant de cliente como `jca`: el correo sale de Aegora, y sin
+  `AVISO_RESERVAS_EMAIL` solo le llega a Aegora.
 - Para probarlo sin móvil: `n8n/simular-eco-whatsapp.sh --tenant dev --cuenta
   ACCOUNT_OFFBOARDED --motivo PRIMARY_INACTIVITY --apply` (el correo sale `[SIMULADO]`).
 - **Por confirmar en real**: que Meta mande `account_update` a una app propia (sin ser
@@ -1495,7 +1497,13 @@ cliente**, solo el enlace a la nota en el panel. El móvil del empleado suele se
 al pulsar un número no se puede garantizar con qué SIM sale la llamada (depende de cómo
 tenga configurado el móvil), y WhatsApp ofrece además "Chatear con…" y la llamada de
 WhatsApp, que salen desde su cuenta personal. Un toque equivocado y el cliente tiene su
-número, sin vuelta atrás. El botón **Llamar** del panel se queda (decisión del usuario).
+número, sin vuelta atrás. El botón **Llamar** del panel se queda (decisión del usuario), y
+desde el 11/dic/2026 está también en la **tarjeta de la nota** (layout `Aegora Tasks`), al
+lado del contacto: antes había que abrir la nota, ir al contacto y llamar desde ahí.
+Lo que protege el número personal al llamar desde el panel es el móvil, no nosotros: **al
+dar de alta a un empleado con dos SIM, que ponga la del negocio como predeterminada para
+llamadas** (iPhone: Ajustes > Teléfono > Línea predeterminada; Android: Ajustes > SIM >
+Llamadas).
 
 ### Recordatorio de la víspera (11/nov/2026, en prueba en `dev`)
 `RECORDATORIO · Citas de mañana` manda cada día a las 10:00 (Madrid) la plantilla

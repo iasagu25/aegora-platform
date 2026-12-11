@@ -62,6 +62,23 @@
 
           <p class="task-contact">
             {{ contactLabel(item.contact_id) }}
+
+            <!-- Llamar desde la tarjeta, sin abrir la nota y luego el contacto. `.stop`:
+                 el clic en el enlace no debe abrir también la nota. -->
+            <a
+              v-if="contactPhone(item.contact_id)"
+              class="task-phone"
+              :href="`tel:${contactPhone(item.contact_id).call}`"
+              :title="`Llamar a ${contactPhone(item.contact_id).display}`"
+              @click.stop
+              @keydown.stop
+            >
+              <v-icon
+                name="call"
+                x-small
+              />
+              {{ contactPhone(item.contact_id).display }}
+            </a>
           </p>
 
           <p
@@ -263,6 +280,19 @@ export default {
         name ||
         'Sin contacto'
       );
+    }
+
+    // El teléfono principal del contacto (o el primero), como el display de teléfonos:
+    // se enseña tal cual se guardó y se marca el normalizado.
+    function contactPhone(contact) {
+      const phones = Array.isArray(contact?.phones) ? contact.phones : [];
+      const phone = phones.find((p) => p?.is_primary === true) || phones[0];
+      if (!phone) {
+        return null;
+      }
+      const display = phone.phone_number || phone.phone_normalized || '';
+      const call = String(phone.phone_normalized || phone.phone_number || '').replace(/[^\d+]/g, '');
+      return call ? { call, display } : null;
     }
 
     function assigneeLabel(assignee) {
@@ -500,6 +530,7 @@ export default {
       toggleSelection,
       handleCardClick,
       contactLabel,
+      contactPhone,
       assigneeLabel,
       priorityLabel,
       taskStateLabel,
@@ -616,6 +647,24 @@ export default {
 
   font-size: 13px;
   line-height: 1.35;
+}
+
+.task-phone {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+
+  margin-left: 10px;
+
+  color:
+    var(--theme--primary);
+
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.task-phone:hover {
+  text-decoration: underline;
 }
 
 .task-description {
