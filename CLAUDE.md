@@ -1449,7 +1449,7 @@ esperar** (ni el turno del chat ni una llamada pagan el envío), y manda la plan
   interruptor que el resumen (`employees.whatsapp_notifications` + activo + teléfono): no
   hay ajuste nuevo. Mejor uno de más que nadie.
 - **Solo sale en el momento lo que no puede esperar; el resto se agrupa** (10/dic/2026, en
-  prueba en `dev`). Al momento (`aegora_aviso_nota`, con prioridad y plazo): lo `urgent` y
+  prueba en `dev`). Al momento (`aegora_nota_panel`, con prioridad, plazo y enlace a la nota): lo `urgent` y
   lo que **vence antes del siguiente envío agrupado o a su misma hora**. El resto, en
   `AVISO · Notas agrupadas`, a las **13:00 y a las 17:00** (Madrid): `aegora_notas_nuevas`
   a cada empleado con cuántas le tocan, cuántas de prioridad alta y **la más urgente**
