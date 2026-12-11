@@ -75,7 +75,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Envía UNA plantilla de WhatsApp y deja constancia donde la verá quien atiende.\n// Genérico a propósito: hoy lo usa la confirmación de citas por voz, y es el mismo\n// camino que necesitarán el recordatorio y el botón de \"cambiar cita\".\n//\n// Fuera de la ventana de 24 h solo se puede mandar una plantilla APROBADA por Meta.\n// Si todavía no lo está, Meta rechaza el envío y aquí se anota como fallido: no rompe\n// nada ni se reintenta solo.\nconst c = $json;\nconst limpio = (v) => (v === undefined || v === null) ? '' : String(v).trim();\n\n// Textos de las plantillas, para que la bandeja y la memoria muestren lo que el\n// cliente recibió de verdad. Generados desde n8n/whatsapp-templates.json: si se\n// cambia una plantilla allí, se cambia aquí. Una que no esté solo pierde el texto\n// bonito en el registro, no el envío.\nconst TEXTOS = {\n  \"aegora_recordatorio_cita\": \"Hola {{1}}, te recordamos tu cita del {{2}} a las {{3}}.\\n\\nSi necesitas cambiarla o cancelarla, responde a este mensaje y te ayudamos.\",\n  \"aegora_cambio_cita\": \"Hola {{1}}, necesitamos cambiar tu cita del {{2}} a las {{3}}. Lo sentimos.\\n\\n¿Qué día y hora te vendrían bien? Respóndenos y lo reorganizamos.\",\n  \"aegora_gestion_lista\": \"Hola {{1}}, ya tenemos lista tu {{2}}.\\n\\nResponde a este mensaje y te contamos los siguientes pasos.\",\n  \"aegora_cita_confirmada\": \"Te confirmamos tu cita de {{1}} el {{2}} a las {{3}}.\\n\\nSi necesitas cambiarla o cancelarla, responde a este mensaje y te ayudamos.\",\n  \"aegora_cita_anulada\": \"Te confirmamos que hemos anulado tu cita de {{1}} del {{2}} a las {{3}}.\\n\\nSi quieres pedir otra, responde a este mensaje y te ayudamos.\",\n  \"aegora_resumen_diario\": \"Buenos días, {{1}}. Tu resumen de hoy:\\n\\nCitas: {{2}}\\nPrimera cita: {{3}}\\nTareas pendientes: {{4}}\\nTareas vencidas: {{5}}\\n\\nTienes el detalle en el panel.\",\n  \"aegora_aviso_tarea\": \"Lucía ha anotado una tarea nueva de {{1}}, que contactó por {{2}}:\\n\\n{{3}}\\n\\nLa tienes en el panel, en Tareas. Cuando esté resuelta, márcala como hecha.\",\n  \"aegora_cita_web\": \"Hola {{1}}, tu cita del {{2}} a las {{3}} está reservada.\\n\\nTe hemos enviado un correo con la invitación. Este es el enlace de la videollamada: {{4}}\\n\\n¿Nos confirmas que te ha llegado? Si necesitas cambiar algo, responde a este mensaje.\",\n  \"aegora_tras_llamada\": \"Hola {{1}}, te escribimos tras nuestra llamada:\\n\\n{{2}}\\n\\nSi tienes cualquier duda, responde a este mensaje y te ayudamos.\"\n};\n\n// Mismo criterio que el despachador: 9 dígitos que empiezan por 6/7/8/9 son un móvil\n// o fijo español tecleado sin el 34. Aquí llega, por ejemplo, el teléfono de un\n// empleado escrito a mano en su ficha.\nconst aE164 = (d) => (/^[6789]\\d{8}$/.test(d) ? `34${d}` : d);\nconst telefono = aE164(limpio(c.telefono).replace(/[^\\d]/g, ''));\nconst plantilla = limpio(c.plantilla);\nlet parametros = [];\ntry { parametros = JSON.parse(c.parametros || '[]'); } catch (e) { parametros = null; }\n\nlet motivo = null;\nif (!c.phone_number_id || c.phone_number_id.startsWith('REPLACE_')) motivo = 'tenant_sin_whatsapp';\nelse if (!telefono) motivo = 'sin_telefono';\nelse if (!plantilla) motivo = 'sin_plantilla';\n// Meta rechaza un parámetro vacío, y una plantilla con un hueco es peor que no mandarla.\nelse if (!Array.isArray(parametros) || parametros.some((p) => !limpio(p))) motivo = 'parametros_incompletos';\n\nconst texto = TEXTOS[plantilla]\n  ? TEXTOS[plantilla].replace(/\\{\\{(\\d+)\\}\\}/g, (_, i) => limpio((parametros || [])[Number(i) - 1]))\n  : `[plantilla ${plantilla}] ${(parametros || []).join(' · ')}`;\n\nreturn [{ json: {\n  _enviar: !motivo,\n  motivo,\n  directus_base_url: c.directus_base_url,\n  telefono,\n  plantilla,\n  contact_id: limpio(c.contact_id) || null,\n  // El hilo de WhatsApp del cliente, que es donde contestará si responde.\n  _session_key: `whatsapp:${telefono}`,\n  _texto: texto,\n  _url: `https://graph.facebook.com/${c.graph_version}/${c.phone_number_id}/messages`,\n  _body: {\n    messaging_product: 'whatsapp', to: telefono, type: 'template',\n    template: { name: plantilla, language: { code: 'es' },\n      components: [{ type: 'body',\n        parameters: (parametros || []).map((p) => ({ type: 'text', text: limpio(p) })) }] },\n  },\n} }];"
+        "jsCode": "// Envía UNA plantilla de WhatsApp y deja constancia donde la verá quien atiende.\n// Genérico a propósito: hoy lo usa la confirmación de citas por voz, y es el mismo\n// camino que necesitarán el recordatorio y el botón de \"cambiar cita\".\n//\n// Fuera de la ventana de 24 h solo se puede mandar una plantilla APROBADA por Meta.\n// Si todavía no lo está, Meta rechaza el envío y aquí se anota como fallido: no rompe\n// nada ni se reintenta solo.\nconst c = $json;\nconst limpio = (v) => (v === undefined || v === null) ? '' : String(v).trim();\n\n// Textos de las plantillas, para que la bandeja y la memoria muestren lo que el\n// cliente recibió de verdad. Copiados de n8n/whatsapp-templates.json: si se\n// cambia o se añade una plantilla allí, se cambia aquí (pasó con las de notas, 11/dic/2026). Una que no esté solo pierde el texto\n// bonito en el registro, no el envío.\nconst TEXTOS = {\n  \"aegora_recordatorio_cita\": \"Hola {{1}}, te recordamos tu cita del {{2}} a las {{3}}.\\n\\nSi necesitas cambiarla o cancelarla, responde a este mensaje y te ayudamos.\",\n  \"aegora_cambio_cita\": \"Hola {{1}}, necesitamos cambiar tu cita del {{2}} a las {{3}}. Lo sentimos.\\n\\n¿Qué día y hora te vendrían bien? Respóndenos y lo reorganizamos.\",\n  \"aegora_gestion_lista\": \"Hola {{1}}, ya tenemos lista tu {{2}}.\\n\\nResponde a este mensaje y te contamos los siguientes pasos.\",\n  \"aegora_cita_confirmada\": \"Te confirmamos tu cita de {{1}} el {{2}} a las {{3}}.\\n\\nSi necesitas cambiarla o cancelarla, responde a este mensaje y te ayudamos.\",\n  \"aegora_cita_anulada\": \"Te confirmamos que hemos anulado tu cita de {{1}} del {{2}} a las {{3}}.\\n\\nSi quieres pedir otra, responde a este mensaje y te ayudamos.\",\n  \"aegora_resumen_diario\": \"Buenos días, {{1}}. Tu resumen de hoy:\\n\\nCitas: {{2}}\\nPrimera cita: {{3}}\\nTareas pendientes: {{4}}\\nTareas vencidas: {{5}}\\n\\nTienes el detalle en el panel.\",\n  \"aegora_aviso_tarea\": \"Lucía ha anotado una tarea nueva de {{1}}, que contactó por {{2}}:\\n\\n{{3}}\\n\\nLa tienes en el panel, en Tareas. Cuando esté resuelta, márcala como hecha.\",\n  \"aegora_cita_web\": \"Hola {{1}}, tu cita del {{2}} a las {{3}} está reservada.\\n\\nTe hemos enviado un correo con la invitación. Este es el enlace de la videollamada: {{4}}\\n\\n¿Nos confirmas que te ha llegado? Si necesitas cambiar algo, responde a este mensaje.\",\n  \"aegora_tras_llamada\": \"Hola {{1}}, te escribimos tras nuestra llamada:\\n\\n{{2}}\\n\\nSi tienes cualquier duda, responde a este mensaje y te ayudamos.\",\n  \"aegora_aviso_nota\": \"Lucía ha anotado una nota de {{1}}, que contactó por {{2}}:\\n\\n{{3}}\\n\\nPrioridad: {{4}}\\nPlazo: {{5}}\\n\\nLa tienes en el panel, en Tareas. Cuando esté resuelta, márcala como hecha.\",\n  \"aegora_notas_nuevas\": \"Hola, {{1}}. Lucía ha anotado notas nuevas de clientes que esperan respuesta:\\n\\nNotas nuevas: {{2}}\\nDe prioridad alta: {{3}}\\nLa más urgente: {{4}}\\n\\nLas tienes en el panel, en Tareas. Cuando estén resueltas, márcalas como hechas.\"\n};\n\n// Mismo criterio que el despachador: 9 dígitos que empiezan por 6/7/8/9 son un móvil\n// o fijo español tecleado sin el 34. Aquí llega, por ejemplo, el teléfono de un\n// empleado escrito a mano en su ficha.\nconst aE164 = (d) => (/^[6789]\\d{8}$/.test(d) ? `34${d}` : d);\nconst telefono = aE164(limpio(c.telefono).replace(/[^\\d]/g, ''));\nconst plantilla = limpio(c.plantilla);\nlet parametros = [];\ntry { parametros = JSON.parse(c.parametros || '[]'); } catch (e) { parametros = null; }\n\nlet motivo = null;\nif (!c.phone_number_id || c.phone_number_id.startsWith('REPLACE_')) motivo = 'tenant_sin_whatsapp';\nelse if (!telefono) motivo = 'sin_telefono';\nelse if (!plantilla) motivo = 'sin_plantilla';\n// Meta rechaza un parámetro vacío, y una plantilla con un hueco es peor que no mandarla.\nelse if (!Array.isArray(parametros) || parametros.some((p) => !limpio(p))) motivo = 'parametros_incompletos';\n\nconst texto = TEXTOS[plantilla]\n  ? TEXTOS[plantilla].replace(/\\{\\{(\\d+)\\}\\}/g, (_, i) => limpio((parametros || [])[Number(i) - 1]))\n  : `[plantilla ${plantilla}] ${(parametros || []).join(' · ')}`;\n\nreturn [{ json: {\n  _enviar: !motivo,\n  motivo,\n  directus_base_url: c.directus_base_url,\n  telefono,\n  plantilla,\n  contact_id: limpio(c.contact_id) || null,\n  // El hilo de WhatsApp del cliente, que es donde contestará si responde.\n  _session_key: `whatsapp:${telefono}`,\n  _texto: texto,\n  _url: `https://graph.facebook.com/${c.graph_version}/${c.phone_number_id}/messages`,\n  _body: {\n    messaging_product: 'whatsapp', to: telefono, type: 'template',\n    template: { name: plantilla, language: { code: 'es' },\n      components: [{ type: 'body',\n        parameters: (parametros || []).map((p) => ({ type: 'text', text: limpio(p) })) }] },\n  },\n} }];"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -142,7 +142,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.4,
       "position": [
-        280,
+        720,
         -100
       ],
       "id": "aegora-wp-05",
@@ -156,13 +156,13 @@
     },
     {
       "parameters": {
-        "jsCode": "// Traduce la respuesta de Graph. Un envío que falla NO se reintenta solo: queda\n// 'fallido' con el motivo a la vista. Reintentar a ciegas contra WhatsApp es la\n// forma de mandar cuatro veces lo mismo a una persona real.\nconst p = $('Code · Preparar envío').first().json;\nconst r = $json ?? {};\nconst code = r.statusCode ?? 0;\nconst body = (r.body ?? r) || {};\nconst ok = code >= 200 && code < 300 && Array.isArray(body.messages) && body.messages[0];\nreturn [{ json: { ...p,\n  _enviado: Boolean(ok),\n  wamid: ok ? (body.messages[0].id || null) : null,\n  error: ok ? null : `WhatsApp rechazó la plantilla (${code}): ${\n    (body.error && body.error.message) || JSON.stringify(body).slice(0, 300)}`,\n} }];"
+        "jsCode": "// Traduce la respuesta de Graph. Un envío que falla NO se reintenta solo: queda\n// 'fallido' con el motivo a la vista. Reintentar a ciegas contra WhatsApp es la\n// forma de mandar cuatro veces lo mismo a una persona real.\n// La única excepción: si iba como TEXTO (ventana abierta según nuestra copia) y Meta lo\n// rechaza, se reintenta UNA vez como plantilla -- lo normal es que la ventana se cerrara\n// (131047), y un texto rechazado no le ha llegado a nadie. Este mismo código está en\n// `Code · Resultado envío` y en `Code · Resultado respaldo`; solo cambia RESPALDO.\nconst RESPALDO = false;\nconst p = $('Code · ¿Texto o plantilla?').first().json;\nconst r = $json ?? {};\nconst code = r.statusCode ?? 0;\nconst body = (r.body ?? r) || {};\nconst ok = code >= 200 && code < 300 && Array.isArray(body.messages) && body.messages[0];\nconst como = RESPALDO ? 'plantilla' : p._como;\nconst error = ok ? null : `WhatsApp rechazó ${como === 'plantilla' ? 'la plantilla' : 'el mensaje'} (${code}): ${\n  (body.error && body.error.message) || JSON.stringify(body).slice(0, 300)}`;\nif (!ok && !RESPALDO && p._como === 'texto') {\n  return [{ json: { ...p, _reintentar: true, _error_texto: error, _url: p._url, _body: p._body_plantilla } }];\n}\nreturn [{ json: { ...p, _reintentar: false, _como: como, _enviado: Boolean(ok),\n  wamid: ok ? (body.messages[0].id || null) : null, error } }];\n"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        500,
-        -100
+        940,
+        60
       ],
       "id": "aegora-wp-06",
       "name": "Code · Resultado envío"
@@ -187,7 +187,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.4,
       "position": [
-        720,
+        1380,
         -100
       ],
       "id": "aegora-wp-07",
@@ -201,12 +201,12 @@
     },
     {
       "parameters": {
-        "jsCode": "// El envío se anota en el hilo de WhatsApp del cliente: si contesta, su respuesta cae\n// ahí y quien lea la bandeja ve a qué está contestando. Sin esto, el gestor se\n// encontraría un \"vale, gracias\" sin nada delante.\nconst e = $('Code · Resultado envío').first().json;\nconst filas = (($json || {}).body || {}).data || [];\nconst s = filas[0] || null;\nreturn [{ json: { ...e,\n  session_id: (s && s.id) || null,\n  contact_id: e.contact_id || (s && s.contact_id) || null,\n  _crear: !s,\n} }];"
+        "jsCode": "// El envío se anota en el hilo de WhatsApp del cliente: si contesta, su respuesta cae\n// ahí y quien lea la bandeja ve a qué está contestando. Sin esto, el gestor se\n// encontraría un \"vale, gracias\" sin nada delante.\n// Tras un reintento como plantilla, el resultado que vale es el del respaldo.\nconst e = $('Code · Resultado respaldo').isExecuted\n  ? $('Code · Resultado respaldo').first().json\n  : $('Code · Resultado envío').first().json;\nconst filas = (($json || {}).body || {}).data || [];\nconst s = filas[0] || null;\nreturn [{ json: { ...e,\n  session_id: (s && s.id) || null,\n  contact_id: e.contact_id || (s && s.contact_id) || null,\n  _crear: !s,\n} }];"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        940,
+        1600,
         -100
       ],
       "id": "aegora-wp-08",
@@ -241,7 +241,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        1160,
+        1820,
         -100
       ],
       "id": "aegora-wp-09",
@@ -268,7 +268,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.4,
       "position": [
-        1380,
+        2040,
         -200
       ],
       "id": "aegora-wp-10",
@@ -287,7 +287,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1600,
+        2260,
         -100
       ],
       "id": "aegora-wp-11",
@@ -322,7 +322,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        1820,
+        2480,
         -100
       ],
       "id": "aegora-wp-12",
@@ -349,7 +349,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.4,
       "position": [
-        2040,
+        2700,
         -200
       ],
       "id": "aegora-wp-13",
@@ -390,7 +390,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        2260,
+        2920,
         -100
       ],
       "id": "aegora-wp-14",
@@ -413,7 +413,7 @@
       "type": "@n8n/n8n-nodes-langchain.memoryManager",
       "typeVersion": 1,
       "position": [
-        2480,
+        3140,
         -200
       ],
       "id": "aegora-wp-15",
@@ -429,7 +429,7 @@
       "type": "@n8n/n8n-nodes-langchain.memoryPostgresChat",
       "typeVersion": 1.3,
       "position": [
-        2480,
+        3140,
         0
       ],
       "id": "aegora-wp-16",
@@ -443,16 +443,143 @@
     },
     {
       "parameters": {
-        "jsCode": "// Un resumen legible de lo que pasó, se haya enviado, fallado o ni intentado. Quien\n// llama no espera la respuesta (va en segundo plano), pero la ejecución sí la guarda,\n// y es lo primero que hay que mirar si alguien dice \"no me ha llegado nada\".\nlet r = null;\ntry { r = $('Code · Fila del mensaje').first().json; } catch (e) { r = null; }\nif (!r) {\n  const p = $('Code · Preparar envío').first().json;\n  return [{ json: { ok: false, enviado: false, motivo: p.motivo, plantilla: p.plantilla } }];\n}\nreturn [{ json: { ok: r._enviado, enviado: r._enviado, plantilla: r.plantilla,\n  wamid: r.wamid, error: r.error, anotado_en: r.fila ? r._session_key : null } }];"
+        "jsCode": "// Un resumen legible de lo que pasó, se haya enviado, fallado o ni intentado. Quien\n// llama no espera la respuesta (va en segundo plano), pero la ejecución sí la guarda,\n// y es lo primero que hay que mirar si alguien dice \"no me ha llegado nada\".\nlet r = null;\ntry { r = $('Code · Fila del mensaje').first().json; } catch (e) { r = null; }\nif (!r) {\n  const p = $('Code · Preparar envío').first().json;\n  return [{ json: { ok: false, enviado: false, motivo: p.motivo, plantilla: p.plantilla } }];\n}\nreturn [{ json: { ok: r._enviado, enviado: r._enviado, plantilla: r.plantilla,\n  wamid: r.wamid, error: r.error, como: r._como || null, anotado_en: r.fila ? r._session_key : null } }];"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2700,
+        3360,
         -100
       ],
       "id": "aegora-wp-17",
       "name": "Code · Salida"
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.directus_base_url }}/items/conversation_sessions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "fullResponse": true
+            }
+          }
+        },
+        "sendQuery": true,
+        "specifyQuery": "json",
+        "jsonQuery": "={{ JSON.stringify({ filter: JSON.stringify({ session_key: { _eq: $json._session_key } }), limit: 1, fields: 'ventana_hasta' }) }}"
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        280,
+        -100
+      ],
+      "id": "wp-v1",
+      "name": "HTTP · Ventana",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "__CRED_DIRECTUS__",
+          "name": "Directus"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Con la ventana de 24 h ABIERTA no hace falta plantilla: se manda su mismo texto como\n// mensaje normal. Desde el 1/oct/2026 Meta cobra la plantilla de utilidad aunque la\n// ventana esté abierta, y un mensaje normal entra en los 1.000 gratis al mes. Pasa sobre\n// todo con los empleados: tras escribir a `EMPLEADO · WhatsApp`, sus avisos de las\n// siguientes 24 h salen sin coste. Con un cliente casi nunca: se le escribe porque no ha\n// escrito él.\n// La ventana es NUESTRA copia (`ventana_hasta`): con menos de 10 min de margen se usa la\n// plantilla, y si el texto falla igualmente, `Code · Resultado envío` reintenta con ella.\nconst p = $('Code · Preparar envío').first().json;\nconst r = $json ?? {};\nconst fila = ((r.statusCode >= 200 && r.statusCode < 300 && r.body && r.body.data) || [])[0] || null;\nconst hasta = fila && fila.ventana_hasta ? Date.parse(fila.ventana_hasta) : 0;\nconst abierta = hasta - Date.now() > 10 * 60 * 1000;\nreturn [{ json: { ...p,\n  _como: abierta ? 'texto' : 'plantilla',\n  _body_plantilla: p._body,\n  _body: abierta\n    ? { messaging_product: 'whatsapp', recipient_type: 'individual', to: p.telefono, type: 'text',\n        text: { preview_url: false, body: p._texto } }\n    : p._body,\n} }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        500,
+        -100
+      ],
+      "id": "wp-v2",
+      "name": "Code · ¿Texto o plantilla?"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "wp-v3-c",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "leftValue": "={{ $json._reintentar === true }}",
+              "rightValue": ""
+            }
+          ]
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1160,
+        60
+      ],
+      "id": "wp-v3",
+      "name": "¿Reintentar como plantilla?"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json._url }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json._body) }}",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "fullResponse": true
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1380,
+        -100
+      ],
+      "id": "wp-v4",
+      "name": "HTTP · WhatsApp plantilla (respaldo)",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "__CRED_WHATSAPP__",
+          "name": "WhatsApp"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Traduce la respuesta de Graph. Un envío que falla NO se reintenta solo: queda\n// 'fallido' con el motivo a la vista. Reintentar a ciegas contra WhatsApp es la\n// forma de mandar cuatro veces lo mismo a una persona real.\n// La única excepción: si iba como TEXTO (ventana abierta según nuestra copia) y Meta lo\n// rechaza, se reintenta UNA vez como plantilla -- lo normal es que la ventana se cerrara\n// (131047), y un texto rechazado no le ha llegado a nadie. Este mismo código está en\n// `Code · Resultado envío` y en `Code · Resultado respaldo`; solo cambia RESPALDO.\nconst RESPALDO = true;\nconst p = $('Code · ¿Texto o plantilla?').first().json;\nconst r = $json ?? {};\nconst code = r.statusCode ?? 0;\nconst body = (r.body ?? r) || {};\nconst ok = code >= 200 && code < 300 && Array.isArray(body.messages) && body.messages[0];\nconst como = RESPALDO ? 'plantilla' : p._como;\nconst error = ok ? null : `WhatsApp rechazó ${como === 'plantilla' ? 'la plantilla' : 'el mensaje'} (${code}): ${\n  (body.error && body.error.message) || JSON.stringify(body).slice(0, 300)}`;\nif (!ok && !RESPALDO && p._como === 'texto') {\n  return [{ json: { ...p, _reintentar: true, _error_texto: error, _url: p._url, _body: p._body_plantilla } }];\n}\nreturn [{ json: { ...p, _reintentar: false, _como: como, _enviado: Boolean(ok),\n  wamid: ok ? (body.messages[0].id || null) : null, error } }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1600,
+        -100
+      ],
+      "id": "wp-v5",
+      "name": "Code · Resultado respaldo"
     }
   ],
   "connections": {
@@ -493,7 +620,7 @@
       "main": [
         [
           {
-            "node": "HTTP · WhatsApp plantilla",
+            "node": "HTTP · Ventana",
             "type": "main",
             "index": 0
           }
@@ -522,7 +649,7 @@
       "main": [
         [
           {
-            "node": "HTTP · Buscar sesión",
+            "node": "¿Reintentar como plantilla?",
             "type": "main",
             "index": 0
           }
@@ -655,6 +782,68 @@
           {
             "node": "Memoria · Anotar plantilla",
             "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP · Ventana": {
+      "main": [
+        [
+          {
+            "node": "Code · ¿Texto o plantilla?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code · ¿Texto o plantilla?": {
+      "main": [
+        [
+          {
+            "node": "HTTP · WhatsApp plantilla",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Reintentar como plantilla?": {
+      "main": [
+        [
+          {
+            "node": "HTTP · WhatsApp plantilla (respaldo)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "HTTP · Buscar sesión",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP · WhatsApp plantilla (respaldo)": {
+      "main": [
+        [
+          {
+            "node": "Code · Resultado respaldo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code · Resultado respaldo": {
+      "main": [
+        [
+          {
+            "node": "HTTP · Buscar sesión",
+            "type": "main",
             "index": 0
           }
         ]

@@ -427,7 +427,7 @@
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.3,
       "position": [
-        1360,
+        2020,
         -40
       ],
       "id": "wa-0008",
@@ -906,6 +906,120 @@
       "id": "wa-cuenta-02",
       "name": "Execute · Aviso de la cuenta",
       "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Config (editar por tenant)').first().json.directus_base_url }}/items/employees",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "fullResponse": true
+            }
+          }
+        },
+        "sendQuery": true,
+        "specifyQuery": "json",
+        "jsonQuery": "={{ JSON.stringify({ filter: JSON.stringify({ status: { _eq: 'active' } }), limit: 200, fields: 'id,first_name,phone,phone_normalized' }) }}"
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1360,
+        120
+      ],
+      "id": "wa-emp-01",
+      "name": "HTTP · ¿Es empleado?",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "__CRED_DIRECTUS__",
+          "name": "Directus"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// ¿Escribe un empleado? Entonces no le contesta Lucía como a un cliente: va a\n// `EMPLEADO · WhatsApp`, que le manda sus notas y le deja cerrarlas. Se compara por\n// dígitos (con el 34 delante si en la ficha está sin él) contra los empleados activos,\n// que son pocos: más fiable que filtrar en Directus por un teléfono escrito a mano.\n// Si la consulta falla, sigue a Lucía: falla hacia el camino de siempre.\n// Se pide el item por nombre: aquí se llega por texto o por audio transcrito.\nconst base = $('Code · Audio a texto').isExecuted\n  ? $('Code · Audio a texto').first().json\n  : $('Code · Verificar firma').first().json;\nconst r = $json ?? {};\nconst lista = (r.statusCode >= 200 && r.statusCode < 300 && r.body && r.body.data) || [];\nconst dig = (v) => {\n  let d = String(v || '').replace(/\\D/g, '');\n  if (d.startsWith('00')) d = d.slice(2);\n  if (/^[6789]\\d{8}$/.test(d)) d = '34' + d;\n  return d;\n};\nconst from = dig(base.from);\nconst emp = from ? lista.find((e) => dig(e.phone_normalized) === from || dig(e.phone) === from) : null;\nreturn [{ json: { ...base, _empleado: emp ? { id: emp.id, nombre: emp.first_name || '' } : null } }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1580,
+        120
+      ],
+      "id": "wa-emp-02",
+      "name": "Code · ¿Empleado?"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "wa-emp-03-c",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "leftValue": "={{ Boolean($json._empleado) }}",
+              "rightValue": ""
+            }
+          ]
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1800,
+        120
+      ],
+      "id": "wa-emp-03",
+      "name": "¿Es un empleado?"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "aegoraEmpleadoWhatsapp",
+          "mode": "id"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "telefono": "={{ $json.from }}",
+            "texto": "={{ $json.entry.message }}",
+            "wamid": "={{ $json.wamid }}",
+            "empleado_id": "={{ $json._empleado.id }}",
+            "nombre": "={{ $json._empleado.nombre }}"
+          },
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        2020,
+        220
+      ],
+      "id": "wa-emp-04",
+      "name": "Execute · Modo empleado",
+      "onError": "continueRegularOutput"
     }
   ],
   "connections": {
@@ -1000,7 +1114,7 @@
             "index": 0
           },
           {
-            "node": "Execute · AGENT-Lucia-Entry",
+            "node": "HTTP · ¿Es empleado?",
             "type": "main",
             "index": 0
           }
@@ -1137,7 +1251,7 @@
       "main": [
         [
           {
-            "node": "Execute · AGENT-Lucia-Entry",
+            "node": "HTTP · ¿Es empleado?",
             "type": "main",
             "index": 0
           }
@@ -1222,6 +1336,46 @@
         [
           {
             "node": "Execute · Aviso de la cuenta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP · ¿Es empleado?": {
+      "main": [
+        [
+          {
+            "node": "Code · ¿Empleado?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code · ¿Empleado?": {
+      "main": [
+        [
+          {
+            "node": "¿Es un empleado?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Es un empleado?": {
+      "main": [
+        [
+          {
+            "node": "Execute · Modo empleado",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Execute · AGENT-Lucia-Entry",
             "type": "main",
             "index": 0
           }

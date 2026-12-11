@@ -1,0 +1,666 @@
+{
+  "name": "EMPLEADO · WhatsApp",
+  "id": "aegoraEmpleadoWhatsapp",
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Madrid"
+  },
+  "nodes": [
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "telefono"
+            },
+            {
+              "name": "texto"
+            },
+            {
+              "name": "wamid"
+            },
+            {
+              "name": "empleado_id"
+            },
+            {
+              "name": "nombre"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -600,
+        0
+      ],
+      "id": "emp-01",
+      "name": "Mensaje del empleado"
+    },
+    {
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": true,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "emp-c1",
+              "name": "tenant",
+              "type": "string",
+              "value": "__TENANT_ID__"
+            },
+            {
+              "id": "emp-c2",
+              "name": "directus_base_url",
+              "type": "string",
+              "value": "__DIRECTUS_BASE_URL__"
+            },
+            {
+              "id": "emp-c3",
+              "name": "webhook_publico",
+              "type": "string",
+              "value": "__WEBHOOK_PUBLIC_URL__"
+            },
+            {
+              "id": "emp-c4",
+              "name": "phone_number_id",
+              "type": "string",
+              "value": "REPLACE_PHONE_NUMBER_ID"
+            },
+            {
+              "id": "emp-c5",
+              "name": "graph_version",
+              "type": "string",
+              "value": "v21.0"
+            },
+            {
+              "id": "emp-c6",
+              "name": "tenant_timezone",
+              "type": "string",
+              "value": "Europe/Madrid"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -380,
+        0
+      ],
+      "id": "emp-02",
+      "name": "Config (editar por tenant)"
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Config (editar por tenant)').first().json.directus_base_url }}/items/conversation_sessions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "fullResponse": true
+            }
+          }
+        },
+        "sendQuery": true,
+        "specifyQuery": "json",
+        "jsonQuery": "={{ JSON.stringify({ filter: JSON.stringify({ session_key: { _eq: 'whatsapp:' + String($('Mensaje del empleado').first().json.telefono || '').replace(/\\D/g, '') } }), limit: 1, fields: 'id,state' }) }}"
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -160,
+        0
+      ],
+      "id": "emp-03",
+      "name": "HTTP · Sesión",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "__CRED_DIRECTUS__",
+          "name": "Directus"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Qué pide el empleado. Sin modelo de IA a propósito: son tres órdenes y una lista, y una\n// orden mal entendida por un modelo cerraría una nota que no era.\n//   «hecha 2» (o hecho, cerrar, lista, ok...) -> marca como hecha la nota 2 de la ÚLTIMA\n//      lista que se le mandó. El número va contra esa lista guardada, no contra la de\n//      ahora: si entra una nota nueva entre medias, el 2 sigue siendo el que vio.\n//   «deshacer» -> devuelve a pendiente la última que cerró.\n//   cualquier otra cosa -> la lista de sus notas pendientes.\nconst i = $('Mensaje del empleado').first().json;\nconst r = $json ?? {};\nconst fila = ((r.statusCode >= 200 && r.statusCode < 300 && r.body && r.body.data) || [])[0] || null;\nconst state = (fila && fila.state && typeof fila.state === 'object') ? fila.state : {};\nconst emp = (state.empleado && typeof state.empleado === 'object') ? state.empleado : {};\n\n// Un audio llega como «🎤 hecha 2»: se quita lo que no sea letra o número del principio.\nconst t = String(i.texto || '').normalize('NFC').replace(/^[^\\p{L}\\p{N}]+/u, '').trim().toLowerCase();\nconst mCerrar = t.match(/^(?:hecha|hecho|hechas|cerrar|cierra|cerrada|cerrado|lista|listo|terminada|terminado|ok)\\s*(?:la\\s+)?(?:n(?:[ºo°.]|úmero)?\\s*)?(\\d{1,2})\\s*[.!]?$/);\nconst mDeshacer = /^(?:deshacer|deshaz|deshazlo|deshaz la última)\\s*[.!]?$/.test(t);\n\nlet orden = 'listar';\nlet task_id = null;\nlet aviso = '';\nif (mCerrar) {\n  const n = Number(mCerrar[1]);\n  const lista = Array.isArray(emp.lista) ? emp.lista : [];\n  if (n >= 1 && n <= lista.length) { orden = 'cerrar'; task_id = lista[n - 1]; }\n  else aviso = lista.length\n    ? `No tengo la nota ${n} en la última lista que te mandé. Esta es la de ahora:\\n\\n`\n    : 'Primero te mando la lista, y luego me dices el número:\\n\\n';\n} else if (mDeshacer) {\n  if (emp.ultima_cerrada) { orden = 'deshacer'; task_id = emp.ultima_cerrada; }\n  else aviso = 'No hay nada que deshacer. Estas son tus notas pendientes:\\n\\n';\n}\nreturn [{ json: { orden, task_id, aviso, session_id: (fila && fila.id) || null, state, empleado: emp } }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        60,
+        0
+      ],
+      "id": "emp-04",
+      "name": "Code · Orden"
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Config (editar por tenant)').first().json.directus_base_url }}/items/tasks",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "fullResponse": true
+            }
+          }
+        },
+        "sendQuery": true,
+        "specifyQuery": "json",
+        "jsonQuery": "={{ JSON.stringify($json.task_id ? { filter: JSON.stringify({ id: { _eq: $json.task_id } }), limit: 1, fields: 'id,title,status,contact_id.first_name,contact_id.last_name,contact_id.company' } : { filter: JSON.stringify({ status: { _eq: 'pending' }, _or: [{ assignee_id: { _eq: $('Mensaje del empleado').first().json.empleado_id } }, { assignee_id: { _null: true } }] }), limit: 100, fields: 'id,title,description,priority,due_at,created_at,assignee_id,contact_id.first_name,contact_id.last_name,contact_id.company' }) }}"
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        280,
+        0
+      ],
+      "id": "emp-05",
+      "name": "HTTP · Notas",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "__CRED_DIRECTUS__",
+          "name": "Directus"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const plazoTexto = (iso, tz) => { if (!iso) return 'sin plazo'; const d = DateTime.fromISO(iso).setZone(tz).setLocale('es'); const hoy = DateTime.now().setZone(tz).startOf('day'); const dia = d.startOf('day'); const hora = d.toFormat('HH:mm'); if (+dia === +hoy) return `hoy a las ${hora}`; if (+dia === +hoy.plus({ days: 1 })) return `mañana a las ${hora}`; if (d < hoy) return `${d.toFormat(\"cccc d 'de' LLLL\")} a las ${hora} (vencida)`; return `${d.toFormat(\"cccc d 'de' LLLL\")} a las ${hora}`; };\nconst PRIORIDAD_ES = { low: 'baja', normal: 'normal', high: 'alta', urgent: 'urgente' };\n// Lo que se le contesta, y si hay que cambiar una nota. Nunca lleva el teléfono del\n// cliente: el móvil del empleado suele ser el personal, y pulsar un número en WhatsApp\n// puede acabar llamando o escribiendo al cliente desde su cuenta (decidido 11/dic/2026).\n// Para llamar, el enlace lleva a la nota en el panel.\nconst i = $('Mensaje del empleado').first().json;\nconst cfg = $('Config (editar por tenant)').first().json;\nconst o = $('Code · Orden').first().json;\nconst tz = cfg.tenant_timezone || 'Europe/Madrid';\nconst r = $json ?? {};\nconst ok = r.statusCode >= 200 && r.statusCode < 300;\nconst notas = (ok && r.body && r.body.data) || [];\nif (!ok) throw new Error(`Directus no devolvió las notas (${r.statusCode}): ${JSON.stringify(r.body || {}).slice(0, 300)}`);\n\nconst txt = (v) => (v === undefined || v === null ? '' : String(v).trim());\nconst publico = txt(cfg.webhook_publico);\nconst panel = /^https:\\/\\/lucia\\./.test(publico) ? publico.replace('https://lucia.', 'https://panel.') : '';\nconst enlace = (id) => (panel ? `${panel}/admin/content/tasks/${id}` : '');\nconst quien = (c) => {\n  if (!c) return '';\n  const nombre = [txt(c.first_name), txt(c.last_name)].filter(Boolean).join(' ');\n  return c.company ? (nombre ? `${nombre} (${txt(c.company)})` : txt(c.company)) : nombre;\n};\nconst titulo = (t) => txt(t.title) || 'Sin título';\nconst empNext = { ...o.empleado };\nlet reply = '';\nlet patch = null;\n\nif (o.orden === 'cerrar' || o.orden === 'deshacer') {\n  const t = notas[0];\n  const de = t ? quien(t.contact_id) : '';\n  const nombre = t ? `*${titulo(t)}*${de ? ` (${de})` : ''}` : '';\n  if (!t) {\n    reply = 'Esa nota ya no existe: puede que alguien la haya borrado. Escríbeme cualquier cosa y te mando la lista de nuevo.';\n  } else if (o.orden === 'cerrar') {\n    if (t.status === 'completed') reply = `Esa ya estaba hecha: ${nombre}.`;\n    else if (t.status === 'cancelled') reply = `Esa nota está anulada, no la cierro: ${nombre}.`;\n    else {\n      patch = { status: 'completed', completed_at: new Date().toISOString() };\n      reply = `Hecha: ${nombre}.\\n\\nSi te has equivocado, escribe «deshacer».`;\n      empNext.ultima_cerrada = t.id;\n    }\n  } else {\n    if (t.status !== 'completed') reply = `Esa nota no está marcada como hecha: ${nombre}.`;\n    else {\n      patch = { status: 'pending', completed_at: null };\n      reply = `Vuelve a estar pendiente: ${nombre}.`;\n    }\n    empNext.ultima_cerrada = null;\n  }\n  return [{ json: { orden: o.orden, reply, patch, task_id: t ? t.id : null, empleado_next: empNext } }];\n}\n\n// --- Lista: las suyas y las sin asignar, lo más urgente primero.\nconst RANGO = { urgent: 0, high: 1, normal: 2, low: 3 };\nconst vence = (t) => (t.due_at ? Date.parse(t.due_at) : Infinity);\nnotas.sort((a, b) => (RANGO[a.priority] ?? 2) - (RANGO[b.priority] ?? 2)\n  || vence(a) - vence(b) || Date.parse(b.created_at || 0) - Date.parse(a.created_at || 0));\n\nconst bloque = (t, n) => {\n  const de = quien(t.contact_id);\n  const desc = txt(t.description).replace(/\\s+/g, ' ');\n  return [\n    `*${n}.* ${titulo(t)}${de ? ` — ${de}` : ''}`,\n    `Prioridad ${PRIORIDAD_ES[t.priority] || 'normal'} · ${plazoTexto(t.due_at, tz)}${t.assignee_id ? '' : ' · sin asignar'}`,\n    desc ? (desc.length > 180 ? desc.slice(0, 177) + '…' : desc) : null,\n    enlace(t.id) || null,\n  ].filter(Boolean).join('\\n');\n};\n\nconst saludo = txt(i.nombre) ? `Hola, ${txt(i.nombre)}. ` : '';\nlet mostrar = Math.min(notas.length, 10);\nconst montar = (k) => {\n  if (!notas.length) return `${o.aviso}${saludo}No tienes notas pendientes.`;\n  const partes = [`${o.aviso}${saludo}${notas.length === 1 ? 'Tienes 1 nota pendiente' : `Tienes ${notas.length} notas pendientes`} (tuyas o sin asignar):`];\n  notas.slice(0, k).forEach((t, n) => partes.push(bloque(t, n + 1)));\n  if (notas.length > k) partes.push(`Y ${notas.length - k} más en el panel${panel ? `: ${panel}/admin/content/tasks` : '.'}`);\n  partes.push('Para marcar una como hecha, escribe «hecha» y su número (por ejemplo, «hecha 1»).');\n  return partes.join('\\n\\n');\n};\nreply = montar(mostrar);\n// WhatsApp corta en 4.096 caracteres: si no cabe, se enseñan menos.\nwhile (reply.length > 4000 && mostrar > 1) { mostrar -= 1; reply = montar(mostrar); }\n\nempNext.lista = notas.slice(0, mostrar).map((t) => t.id);\nempNext.lista_at = new Date().toISOString();\nreturn [{ json: { orden: 'listar', reply, patch: null, task_id: null, notas: notas.length, empleado_next: empNext } }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        500,
+        0
+      ],
+      "id": "emp-06",
+      "name": "Code · Plan"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "emp-07-c",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "leftValue": "={{ Boolean($json.patch) }}",
+              "rightValue": ""
+            }
+          ]
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        720,
+        0
+      ],
+      "id": "emp-07",
+      "name": "¿Cambiar la nota?"
+    },
+    {
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ $('Config (editar por tenant)').first().json.directus_base_url }}/items/tasks/{{ $json.task_id }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "fullResponse": true
+            }
+          }
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.patch) }}"
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        940,
+        -100
+      ],
+      "id": "emp-08",
+      "name": "HTTP · Cambiar nota",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "__CRED_DIRECTUS__",
+          "name": "Directus"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// El texto final. Si el cambio de la nota falló, se dice -- nunca se confirma algo que no\n// ha pasado -- y la nota queda como estaba (también en lo que se recuerda de «deshacer»).\nconst p = $('Code · Plan').first().json;\nconst cfg = $('Config (editar por tenant)').first().json;\nconst i = $('Mensaje del empleado').first().json;\nlet reply = p.reply;\nlet empleado_next = p.empleado_next;\nlet cambio = null;\nif ($('HTTP · Cambiar nota').isExecuted) {\n  const r = $('HTTP · Cambiar nota').first().json ?? {};\n  cambio = r.statusCode >= 200 && r.statusCode < 300;\n  if (!cambio) {\n    reply = 'No he podido cambiar esa nota ahora mismo. Hazlo desde el panel, por favor.';\n    empleado_next = $('Code · Orden').first().json.empleado;\n  }\n}\nconst telefono = String(i.telefono || '').replace(/\\D/g, '');\nreturn [{ json: { reply, empleado_next, cambio, telefono,\n  _url: `https://graph.facebook.com/${cfg.graph_version || 'v21.0'}/${cfg.phone_number_id}/messages`,\n  _body: { messaging_product: 'whatsapp', recipient_type: 'individual', to: telefono, type: 'text',\n           text: { preview_url: false, body: reply } } } }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1160,
+        0
+      ],
+      "id": "emp-09",
+      "name": "Code · Mensaje"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json._url }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "fullResponse": true
+            }
+          }
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json._body) }}"
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1380,
+        0
+      ],
+      "id": "emp-10",
+      "name": "HTTP · Responder",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "__CRED_WHATSAPP__",
+          "name": "WhatsApp"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Lo que se guarda: el hilo del empleado (el mismo `whatsapp:<tel>` en el que caen sus\n// avisos) con su ventana de 24 h abierta -- con ella, `WHATSAPP · Enviar plantilla` le\n// manda los siguientes avisos como mensaje normal, sin pagar plantilla -- y lo que ha\n// hecho, para que la próxima orden sepa qué lista vio.\nconst m = $('Code · Mensaje').first().json;\nconst o = $('Code · Orden').first().json;\nconst r = $json ?? {};\nconst okEnvio = r.statusCode >= 200 && r.statusCode < 300 && r.body && Array.isArray(r.body.messages);\nconst state = { ...o.state, empleado: m.empleado_next };\nreturn [{ json: {\n  enviado: !!okEnvio,\n  wamid: okEnvio ? (r.body.messages[0].id || null) : null,\n  error: okEnvio ? null : `WhatsApp rechazó la respuesta (${r.statusCode}): ${JSON.stringify(r.body || {}).slice(0, 300)}`,\n  session_id: o.session_id,\n  _session_key: `whatsapp:${m.telefono}`,\n  _sesion: { state, ventana_hasta: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString() },\n} }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1600,
+        0
+      ],
+      "id": "emp-11",
+      "name": "Code · Registro"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "emp-12-c",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "leftValue": "={{ Boolean($json.session_id) }}",
+              "rightValue": ""
+            }
+          ]
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1820,
+        0
+      ],
+      "id": "emp-12",
+      "name": "¿Hay sesión?"
+    },
+    {
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ $('Config (editar por tenant)').first().json.directus_base_url }}/items/conversation_sessions/{{ $json.session_id }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "fullResponse": true
+            }
+          }
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json._sesion) }}"
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        2040,
+        -100
+      ],
+      "id": "emp-13",
+      "name": "HTTP · Actualizar sesión",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "__CRED_DIRECTUS__",
+          "name": "Directus"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config (editar por tenant)').first().json.directus_base_url }}/items/conversation_sessions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "fullResponse": true
+            }
+          }
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ ...$json._sesion, session_key: $json._session_key, canal: 'whatsapp' }) }}"
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        2040,
+        100
+      ],
+      "id": "emp-14",
+      "name": "HTTP · Crear sesión",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "__CRED_DIRECTUS__",
+          "name": "Directus"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Las dos filas de la bandeja (lo que escribió y lo que se le contestó), en orden: el\n// nodo HTTP las inserta de una en una y `created_at` lo pone Directus al insertar.\nconst g = $('Code · Registro').first().json;\nconst i = $('Mensaje del empleado').first().json;\nconst m = $('Code · Mensaje').first().json;\nlet session_id = g.session_id;\nif (!session_id && $('HTTP · Crear sesión').isExecuted) {\n  const r = $('HTTP · Crear sesión').first().json ?? {};\n  session_id = (r.body && r.body.data && r.body.data.id) || null;\n}\nif (!session_id) return [];\nconst base = { session_id, canal: 'whatsapp' };\nreturn [\n  { json: { ...base, direccion: 'entrante', autor: 'cliente', texto: String(i.texto || ''), estado_envio: 'recibido', canal_message_id: i.wamid || null } },\n  { json: { ...base, direccion: 'saliente', autor: 'lucia', texto: m.reply, estado_envio: g.enviado ? 'enviado' : 'fallido', canal_message_id: g.wamid, error: g.error } },\n];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2260,
+        0
+      ],
+      "id": "emp-15",
+      "name": "Code · Filas"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config (editar por tenant)').first().json.directus_base_url }}/items/conversation_messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "fullResponse": true
+            }
+          }
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}"
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        2480,
+        0
+      ],
+      "id": "emp-16",
+      "name": "HTTP · Guardar mensajes",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "__CRED_DIRECTUS__",
+          "name": "Directus"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Lo primero que hay que mirar si un empleado dice que no le ha contestado nada.\nconst g = $('Code · Registro').first().json;\nconst p = $('Code · Plan').first().json;\nconst m = $('Code · Mensaje').first().json;\nreturn [{ json: { ok: g.enviado, orden: p.orden, notas: p.notas ?? null, cambio: m.cambio, error: g.error } }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2700,
+        0
+      ],
+      "id": "emp-17",
+      "name": "Code · Salida",
+      "executeOnce": true
+    }
+  ],
+  "connections": {
+    "Mensaje del empleado": {
+      "main": [
+        [
+          {
+            "node": "Config (editar por tenant)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config (editar por tenant)": {
+      "main": [
+        [
+          {
+            "node": "HTTP · Sesión",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP · Sesión": {
+      "main": [
+        [
+          {
+            "node": "Code · Orden",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code · Orden": {
+      "main": [
+        [
+          {
+            "node": "HTTP · Notas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP · Notas": {
+      "main": [
+        [
+          {
+            "node": "Code · Plan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code · Plan": {
+      "main": [
+        [
+          {
+            "node": "¿Cambiar la nota?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Cambiar la nota?": {
+      "main": [
+        [
+          {
+            "node": "HTTP · Cambiar nota",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Code · Mensaje",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP · Cambiar nota": {
+      "main": [
+        [
+          {
+            "node": "Code · Mensaje",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code · Mensaje": {
+      "main": [
+        [
+          {
+            "node": "HTTP · Responder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP · Responder": {
+      "main": [
+        [
+          {
+            "node": "Code · Registro",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code · Registro": {
+      "main": [
+        [
+          {
+            "node": "¿Hay sesión?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Hay sesión?": {
+      "main": [
+        [
+          {
+            "node": "HTTP · Actualizar sesión",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "HTTP · Crear sesión",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP · Actualizar sesión": {
+      "main": [
+        [
+          {
+            "node": "Code · Filas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP · Crear sesión": {
+      "main": [
+        [
+          {
+            "node": "Code · Filas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code · Filas": {
+      "main": [
+        [
+          {
+            "node": "HTTP · Guardar mensajes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP · Guardar mensajes": {
+      "main": [
+        [
+          {
+            "node": "Code · Salida",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}

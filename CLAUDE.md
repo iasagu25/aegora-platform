@@ -1486,12 +1486,36 @@ esperar** (ni el turno del chat ni una llamada pagan el envío), y manda la plan
   lo que recibe el agente. Por eso el aviso va DELANTE de él y no detrás.
 - Si una consulta a Directus falla, el aviso falla a la vista, como el resumen.
 
-**Hueco conocido, a propósito:** si el empleado CONTESTA a la plantilla, su mensaje entra
-por el adapter de WhatsApp como si fuera un cliente y le responde Lucía. No rompe nada, pero
-es feo. La siguiente fase es reconocer los teléfonos de los empleados en el adapter y
-desviarlos a un flujo determinista que mande el detalle del día como texto libre (su
-respuesta ya ha abierto la ventana de 24 h). Ese detalle tiene que salir de consultas, no
-redactado por un modelo.
+**Modo empleado (11/dic/2026, en prueba en `dev`).** Lo que escribe un empleado activo ya
+no le llega a Lucía como si fuera un cliente. El adapter compara el número con los de
+`employees` (por dígitos, con el 34 delante si en la ficha falta) y lo manda a
+`EMPLEADO · WhatsApp`, un flujo sin modelo de IA:
+- **Cualquier mensaje** -> la lista de sus notas pendientes (las suyas y las sin asignar),
+  la más urgente primero, numeradas, con prioridad, plazo, un trozo de la descripción y el
+  enlace a la nota en el panel. Diez como mucho, y "y N más en el panel".
+- **«hecha 2»** (o hecho, cerrar, lista, ok...) -> marca como hecha la 2 **de la última lista
+  que se le mandó**, guardada en `conversation_sessions.state.empleado.lista` de su hilo:
+  si entra una nota nueva entre medias, el 2 sigue siendo el que vio. La respuesta dice
+  cuál ha cerrado.
+- **«deshacer»** -> la última que cerró vuelve a pendiente.
+- Un audio también vale: se transcribe y se lee igual («🎤 hecha 2»).
+- Su hilo es el mismo `whatsapp:<tel>` en el que caen sus avisos, y se ve en la bandeja.
+  Cada mensaje suyo abre su ventana de 24 h (`ventana_hasta`), y con ella **sus avisos
+  siguientes salen como mensaje normal y no como plantilla** (ver abajo).
+- **Desde el número de un empleado no se puede hablar con Lucía como cliente.** Para
+  probar como cliente hace falta un número que no esté en `employees`.
+- Si la consulta de empleados falla, el mensaje sigue a Lucía: falla hacia lo de siempre.
+
+**Con la ventana abierta, el texto de la plantilla va como mensaje normal** (11/dic/2026, en
+prueba en `dev`). Lo decide `WHATSAPP · Enviar plantilla`, por el que pasan todos los
+envíos de plantilla, mirando `ventana_hasta` del hilo con 10 minutos de margen. Desde el
+1/oct/2026 la plantilla de utilidad se paga aunque la ventana esté abierta, y un mensaje
+normal entra en los 1.000 gratis del mes. Si el texto falla igual (la ventana es nuestra
+copia: 131047), se reintenta UNA vez como plantilla. El ahorro real está en los empleados;
+a un cliente casi siempre se le escribe precisamente porque no ha escrito él.
+Los textos de las plantillas están **copiados** en `TEXTOS` de `Code · Preparar envío`: una
+plantilla nueva en `whatsapp-templates.json` se añade también ahí, o la bandeja y este
+envío como texto no tienen su texto (pasó con las de notas hasta el 11/dic/2026).
 **Decidido (11/dic/2026): a los empleados NUNCA se les manda por WhatsApp el teléfono del
 cliente**, solo el enlace a la nota en el panel. El móvil del empleado suele ser el personal:
 al pulsar un número no se puede garantizar con qué SIM sale la llamada (depende de cómo
