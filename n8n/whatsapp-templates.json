@@ -250,7 +250,7 @@
       }
     },
     {
-      "cuando": "Aviso INMEDIATO a un EMPLEADO (no a un cliente) de una nota que Lucía acaba de anotar y que no puede esperar al envío agrupado: es urgente, o vence antes del siguiente envío (13:00 / 17:00). Va a quien la tenga asignada y, si no hay nadie, a todos los que reciben avisos (employees.whatsapp_notifications). Es de utilidad porque se refiere a una petición concreta de un cliente. La dispara AVISO · Tarea al equipo. Meta no admite una variable al principio ni al final del cuerpo: por eso abre con 📝 y el enlace no es lo último.",
+      "cuando": "Aviso INMEDIATO a un EMPLEADO (no a un cliente) de una nota que Lucía acaba de anotar y que no puede esperar al envío agrupado: es urgente, o vence antes del siguiente envío (13:00 / 17:00). Va a quien la tenga asignada y, si no hay nadie, a todos los que reciben avisos (employees.whatsapp_notifications). Es de utilidad porque se refiere a una petición concreta de un cliente. La dispara AVISO · Tarea al equipo. Meta no admite una variable al principio ni al final del cuerpo: por eso abre con 📣 y el enlace no es lo último.",
       "variables": [
         "cliente (nombre y empresa, o 'un cliente')",
         "canal: WhatsApp, teléfono o el chat de la web",
@@ -266,7 +266,7 @@
         "components": [
           {
             "type": "BODY",
-            "text": "📝 {{1}} contactó por {{2}}:\n\n{{3}}\n\nPrioridad: {{4}}\nPlazo: {{5}}\n\nLa tienes en el panel, en Tareas: {{6}}\nCuando esté resuelta, márcala como completada.",
+            "text": "📣 {{1}} contactó por {{2}}:\n\n{{3}}\n\nPrioridad: {{4}}\nPlazo: {{5}}\n\nLa tienes en el panel, en Tareas: {{6}}\nCuando esté resuelta, márcala como completada.",
             "example": {
               "body_text": [
                 [
