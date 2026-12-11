@@ -1459,6 +1459,12 @@ esperar** (ni el turno del chat ni una llamada pagan el envío), y manda la plan
     un envío, su siguiente envío es ESE, así que el agrupado excluye por consulta
     (`due_at` nulo o posterior a `hasta`) justo lo que el inmediato ya mandó. Las dos
     reglas tienen que cambiar juntas.
+- **El título de una nota es «Acción: detalle»** (11/dic/2026). La acción la pone
+  `LUCIA-TOOL-Tarea` desde el `tipo` (`callback` -> Devolver llamada, `email` -> Enviar
+  correo, `review_doc` -> Revisar documentación, `estado_tramite` -> Comprobar tramitación,
+  `admin` -> Gestionar) y el detalle es el `asunto` del agente, de 3-6 palabras y sin verbo.
+  `estado_tramite` es para cuando preguntan cómo va lo suyo y Lucía no lo sabe. Un tipo
+  nuevo va en `ACCION`/`VERBO` de la tool, en el `$fromAI` del Core y en los dos prompts.
 - **Lucía pide el plazo de cada nota** (`falta_plazo`, o `fecha_limite` dentro de
   `falta_identidad`), salvo si es urgente. "No corre prisa" viaja como
   `fecha_limite: "sin_plazo"`, como `empresa: "ninguna"`: obligar a dar una fecha haría

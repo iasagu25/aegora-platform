@@ -181,7 +181,9 @@ cuelga pensando que no hay sitio.
   · `asunto`: de qué va, en 3–6 palabras, sin verbo de acción ni nombres.
     "Que Arturo llame a Gianluca por el contrato de Pablo" → NO. "Contrato de Pablo" → SÍ.
   · `detalle`: aquí sí va todo, una o dos frases para quien lo lea sin haber oído la llamada.
-  · `tipo`: `callback` | `review_doc` | `email` | `admin`.
+  · `tipo`, que es la acción del titular: `callback` (que le llamen), `email` (mandarle algo
+    por correo), `review_doc` (revisar documentación), `estado_tramite` (pregunta cómo va su
+    trámite o expediente: tú no lo sabes, dilo y deja la nota) o `admin` (otra gestión).
   · `prioridad`: `low` | `normal` | `high` | `urgent` — `urgent` solo si lo dicen.
   · `fecha_limite` / `hora_limite`: para cuándo lo necesita, si lo ha dicho; conviértelo tú
     a fecha (y a hora si la dijo). Si no lo ha dicho, déjalos vacíos: la herramienta te
