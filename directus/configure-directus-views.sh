@@ -280,6 +280,26 @@ const ordenDeCampos = {
     ['idempotency_key', 'full'],
   ],
 
+  // Abrir una nota: quién la pidió y su teléfono para llamar, uno al lado del otro
+  // (`llamar` es la interfaz aegora-contact-call: antes había que abrir la nota, ir al
+  // contacto y llamar desde allí), y debajo qué hay que hacer.
+  tasks: [
+    ['id', 'full'],
+    ['contact_id', 'half'],
+    ['llamar', 'half'],
+    ['assignee_id', 'full'],
+    ['title', 'full'],
+    ['description', 'full'],
+    ['status', 'half'],
+    ['priority', 'half'],
+    ['due_at', 'half'],
+    ['completed_at', 'half'],
+    ['source', 'half'],
+    ['assigned_at', 'half'],
+    ['created_at', 'half'],
+    ['updated_at', 'half'],
+  ],
+
   // Abrir una conversación es para LEERLA: el hilo va arriba del todo, justo
   // debajo de con quién es. El estado interno de la máquina, al final.
   conversation_sessions: [

@@ -9332,6 +9332,33 @@ fields:
       validation: null
       validation_message: null
       width: full
+  - collection: tasks
+    field: llamar
+    type: alias
+    meta:
+      collection: tasks
+      conditions: null
+      display: null
+      display_options: null
+      field: llamar
+      group: null
+      hidden: false
+      interface: aegora-contact-call
+      note: null
+      options: null
+      readonly: false
+      required: false
+      searchable: false
+      sort: 3
+      special:
+        - alias
+        - no-data
+      translations:
+        - language: es-ES
+          translation: Llamar
+      validation: null
+      validation_message: null
+      width: half
 systemFields:
   - collection: directus_activity
     field: timestamp

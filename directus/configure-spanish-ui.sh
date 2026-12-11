@@ -533,6 +533,7 @@ const fieldTranslations = {
   tasks: {
     id: 'ID',
     contact_id: 'Contacto',
+    llamar: 'Llamar',
     assignee_id: 'Responsable',
     assigned_at: 'Fecha de asignación',
     title: 'Título',
