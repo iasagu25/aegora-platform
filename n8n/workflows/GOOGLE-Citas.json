@@ -86,7 +86,7 @@
         "genericAuthType": "httpHeaderAuth",
         "sendQuery": true,
         "specifyQuery": "json",
-        "jsonQuery": "={{ JSON.stringify({ filter: JSON.stringify({ calendario_pendiente: { _eq: true } }), sort: 'start_at', limit: Number($json.lote), fields: ['id','start_at','end_at','status','title','notes','updated_at','service_id.id','service_id.name','contact_id.first_name','contact_id.last_name','contact_id.company','recursos.role','recursos.resource_id.id','recursos.resource_id.capacity','recursos.resource_id.employee_id.id','recursos.resource_id.employee_id.status'].join(',') }) }}"
+        "jsonQuery": "={{ JSON.stringify({ filter: JSON.stringify({ _and: [{ calendario_pendiente: { _eq: true } }, { end_at: { _gte: '$NOW(-1 day)' } }] }), sort: 'start_at', limit: Number($json.lote), fields: ['id','start_at','end_at','status','title','notes','updated_at','service_id.id','service_id.name','contact_id.first_name','contact_id.last_name','contact_id.company','recursos.role','recursos.resource_id.id','recursos.resource_id.capacity','recursos.resource_id.employee_id.id','recursos.resource_id.employee_id.status'].join(',') }) }}"
       },
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.4,
@@ -757,7 +757,7 @@
     },
     {
       "parameters": {
-        "jsCode": "\n// Las citas que ya están como deben quedan desmarcadas; las que fallaron siguen marcadas.\n// Solo si la cita no ha cambiado desde que se leyó (mismo `updated_at`): un cambio hecho\n// mientras se hablaba con Google no se pierde. Y si guardar la fila falló, tampoco: la\n// próxima pasada crearía otro evento.\n// Una cita tampoco se desmarca si falló el evento de ANTES que la nombra (una clase que\n// había que rehacer o borrar): seguir pendiente es lo que hace que se reintente.\nconst base = $('Config (editar por tenant)').first().json.directus_base_url;\nconst hechas = [];\nconst fallidas = new Set();\n$input.all().forEach((it, i) => {\n  const r = $('Code · Resultado').itemMatching(i).json;\n  const code = it.json && it.json.statusCode;\n  const guardada = code === undefined || (code >= 200 && code < 300);\n  if (!r._ok || !guardada) {\n    for (const d of r.desmarcar) fallidas.add(d.id);\n    for (const id of (r.relacionadas || [])) fallidas.add(id);\n    return;\n  }\n  hechas.push(...r.desmarcar);\n});\nreturn hechas.filter((d) => !fallidas.has(d.id)).map((d) => ({ json: { ...d, directus_base_url: base } }));"
+        "jsCode": "\n// Las citas que ya están como deben quedan desmarcadas; las que fallaron siguen marcadas.\n// Solo si la cita no ha cambiado desde que se leyó (mismo `updated_at`): un cambio hecho\n// mientras se hablaba con Google no se pierde. Y si guardar la fila falló, tampoco: la\n// próxima pasada crearía otro evento.\n// Una cita tampoco se desmarca si falló el evento de ANTES que la nombra (una clase que\n// había que rehacer o borrar): seguir pendiente es lo que hace que se reintente.\nconst base = $('Config (editar por tenant)').first().json.directus_base_url;\nconst hechas = [];\nconst fallidas = new Set();\n$input.all().forEach((it, i) => {\n  const r = $('Code · Resultado').itemMatching(i).json;\n  const code = it.json && it.json.statusCode;\n  const guardada = code === undefined || (code >= 200 && code < 300);\n  if (!r._ok || !guardada) {\n    for (const d of r.desmarcar) fallidas.add(d.id);\n    for (const id of (r.relacionadas || [])) fallidas.add(id);\n    return;\n  }\n  hechas.push(...r.desmarcar);\n});\n// \"No ha cambiado\" se comprueba como `updated_at < leído + 1 ms`, no con igualdad: el\n// Booking API escribe `now()` con microsegundos y Directus lo devuelve recortado a\n// milisegundos, así que la igualdad no casaba nunca y la cita se quedaba pendiente para\n// siempre (se repasaba cada minuto). Un cambio de verdad pone un `updated_at` posterior.\nconst hasta = (iso) => DateTime.fromISO(iso, { zone: 'utc' }).plus({ milliseconds: 1 }).toISO();\nreturn hechas.filter((d) => !fallidas.has(d.id) && d.updated_at)\n  .map((d) => ({ json: { id: d.id, hasta: hasta(d.updated_at), directus_base_url: base } }));"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -784,7 +784,7 @@
         "genericAuthType": "httpHeaderAuth",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ query: { filter: { _and: [ { id: { _eq: $json.id } }, { updated_at: { _eq: $json.updated_at } } ] } }, data: { calendario_pendiente: false } }) }}"
+        "jsonBody": "={{ JSON.stringify({ query: { filter: { _and: [ { id: { _eq: $json.id } }, { updated_at: { _lt: $json.hasta } } ] } }, data: { calendario_pendiente: false } }) }}"
       },
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.4,
