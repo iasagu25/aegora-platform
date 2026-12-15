@@ -2084,6 +2084,11 @@ lo que falta es la automatización (`render-tenant-config.sh`), no la posibilida
 
 **Antes de apoyarse en cualquier builtin o global dentro de un Code node, probarlo
 ejecutando.** Han fallado, por este orden: `$env`, `require('crypto')`, `globalThis.crypto`.
+Y muy probablemente `URLSearchParams` (15/dic/2026): `GOOGLE · Conectar` devolvía una página
+en blanco con una clave válida, era el único builtin nuevo del camino, y al cambiarlo por
+`encodeURIComponent` funcionó a la primera (la ejecución fallida no llegó a mirarse). Y la
+página en blanco es lo que da un webhook `responseNode` cuyo flujo se cae antes de responder:
+por eso sus Code node llevan ahora `continueErrorOutput` hacia una página de error.
 
 ## Cuántos tenants caben en la VPS — medido bajo carga (18/sep/2026)
 VPS: **15 GiB, 8 núcleos, SIN swap**. Medido con `scripts/loadtest/webchat-load.sh` contra
