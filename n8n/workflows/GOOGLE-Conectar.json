@@ -79,7 +79,8 @@
         0
       ],
       "id": "aegoraGoogleConectar-03",
-      "name": "Code · Clave"
+      "name": "Code · Clave",
+      "onError": "continueErrorOutput"
     },
     {
       "parameters": {
@@ -150,7 +151,7 @@
     },
     {
       "parameters": {
-        "jsCode": "\n// Una página mínima para el móvil: es lo único que ve el empleado de todo esto.\nconst esc = (t) => String(t ?? '').replace(/[&<>\"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', \"'\": '&#39;' }[ch]));\nconst pagina = (titulo, texto) => `<!doctype html><html lang=\"es\"><head><meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>${esc(titulo)}</title>\n<style>body{font-family:system-ui,-apple-system,sans-serif;max-width:32rem;margin:3rem auto;padding:0 1.25rem;color:#1f2937;line-height:1.5}\nh1{font-size:1.35rem}p{font-size:1.05rem}</style></head><body><h1>${esc(titulo)}</h1><p>${esc(texto)}</p></body></html>`;\n\nconst c = $('Config (editar por tenant)').first().json;\nconst k = $('Code · Clave').first().json.k;\nconst r = $json ?? {};\nconst fila = (r.statusCode === 200 && r.body && Array.isArray(r.body.data)) ? r.body.data[0] : null;\nif (!fila) {\n  return [{ json: { existe: false, html: pagina('Enlace caducado', 'Este enlace ya no es válido. Pide que te manden uno nuevo.') } }];\n}\n// `access_type=offline` + `prompt=consent`: sin las dos, Google no siempre devuelve el\n// refresh token, y sin él no se puede leer el calendario cuando el empleado no está.\nconst q = new URLSearchParams({\n  client_id: c.google_client_id,\n  redirect_uri: `${c.webhook_public_url}/webhook/google/vuelta`,\n  response_type: 'code',\n  scope: 'openid email https://www.googleapis.com/auth/calendar.app.created https://www.googleapis.com/auth/calendar.freebusy',\n  access_type: 'offline',\n  prompt: 'consent',\n  include_granted_scopes: 'true',\n  state: k,\n});\nreturn [{ json: { existe: true, url: `https://accounts.google.com/o/oauth2/v2/auth?${q.toString()}` } }];"
+        "jsCode": "\n// Una página mínima para el móvil: es lo único que ve el empleado de todo esto.\nconst esc = (t) => String(t ?? '').replace(/[&<>\"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', \"'\": '&#39;' }[ch]));\nconst pagina = (titulo, texto) => `<!doctype html><html lang=\"es\"><head><meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>${esc(titulo)}</title>\n<style>body{font-family:system-ui,-apple-system,sans-serif;max-width:32rem;margin:3rem auto;padding:0 1.25rem;color:#1f2937;line-height:1.5}\nh1{font-size:1.35rem}p{font-size:1.05rem}</style></head><body><h1>${esc(titulo)}</h1><p>${esc(texto)}</p></body></html>`;\n\nconst c = $('Config (editar por tenant)').first().json;\nconst k = $('Code · Clave').first().json.k;\nconst r = $json ?? {};\nconst fila = (r.statusCode === 200 && r.body && Array.isArray(r.body.data)) ? r.body.data[0] : null;\nif (!fila) {\n  return [{ json: { existe: false, html: pagina('Enlace caducado', 'Este enlace ya no es válido. Pide que te manden uno nuevo.') } }];\n}\n// `access_type=offline` + `prompt=consent`: sin las dos, Google no siempre devuelve el\n// refresh token, y sin él no se puede leer el calendario cuando el empleado no está.\n// La URL se monta a mano con encodeURIComponent: URLSearchParams no está garantizado en el\n// sandbox de los Code node (el 15/dic/2026 este nodo devolvía una página en blanco).\nconst params = {\n  client_id: c.google_client_id,\n  redirect_uri: `${c.webhook_public_url}/webhook/google/vuelta`,\n  response_type: 'code',\n  scope: 'openid email https://www.googleapis.com/auth/calendar.app.created https://www.googleapis.com/auth/calendar.freebusy',\n  access_type: 'offline',\n  prompt: 'consent',\n  include_granted_scopes: 'true',\n  state: k,\n};\nconst query = Object.entries(params).map(([n, v]) => `${encodeURIComponent(n)}=${encodeURIComponent(v)}`).join('&');\nreturn [{ json: { existe: true, url: `https://accounts.google.com/o/oauth2/v2/auth?${query}` } }];"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -159,7 +160,8 @@
         -100
       ],
       "id": "aegoraGoogleConectar-06",
-      "name": "Code · Enlace a Google"
+      "name": "Code · Enlace a Google",
+      "onError": "continueErrorOutput"
     },
     {
       "parameters": {
@@ -242,6 +244,35 @@
     },
     {
       "parameters": {
+        "respondWith": "text",
+        "responseBody": "<!doctype html><html lang=\"es\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>Algo ha fallado</title></head><body style=\"font-family:system-ui,sans-serif;max-width:32rem;margin:3rem auto;padding:0 1.25rem\"><h1 style=\"font-size:1.35rem\">Algo ha fallado</h1><p>No hemos podido conectar tu calendario. Avisa a quien te mandó el enlace.</p></body></html>",
+        "options": {
+          "responseCode": 500,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "text/html; charset=utf-8"
+              },
+              {
+                "name": "Cache-Control",
+                "value": "no-store"
+              }
+            ]
+          }
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1400,
+        800
+      ],
+      "id": "aegoraGoogleConectar-10",
+      "name": "Responder · fallo"
+    },
+    {
+      "parameters": {
         "httpMethod": "GET",
         "path": "google/vuelta",
         "responseMode": "responseNode",
@@ -253,7 +284,7 @@
         0,
         500
       ],
-      "id": "aegoraGoogleConectar-10",
+      "id": "aegoraGoogleConectar-11",
       "name": "Webhook · GET /google/vuelta",
       "webhookId": "aegora-google-vuelta"
     },
@@ -303,7 +334,7 @@
         200,
         500
       ],
-      "id": "aegoraGoogleConectar-11",
+      "id": "aegoraGoogleConectar-12",
       "name": "Config (vuelta)"
     },
     {
@@ -316,8 +347,9 @@
         400,
         500
       ],
-      "id": "aegoraGoogleConectar-12",
-      "name": "Code · Vuelta"
+      "id": "aegoraGoogleConectar-13",
+      "name": "Code · Vuelta",
+      "onError": "continueErrorOutput"
     },
     {
       "parameters": {
@@ -351,7 +383,7 @@
         600,
         500
       ],
-      "id": "aegoraGoogleConectar-13",
+      "id": "aegoraGoogleConectar-14",
       "name": "¿Viene de Google?"
     },
     {
@@ -377,7 +409,7 @@
         800,
         400
       ],
-      "id": "aegoraGoogleConectar-14",
+      "id": "aegoraGoogleConectar-15",
       "name": "HTTP · Conexión (vuelta)",
       "credentials": {
         "httpHeaderAuth": {
@@ -396,8 +428,9 @@
         1000,
         400
       ],
-      "id": "aegoraGoogleConectar-15",
-      "name": "Code · ¿Existe? (vuelta)"
+      "id": "aegoraGoogleConectar-16",
+      "name": "Code · ¿Existe? (vuelta)",
+      "onError": "continueErrorOutput"
     },
     {
       "parameters": {
@@ -431,7 +464,7 @@
         1200,
         400
       ],
-      "id": "aegoraGoogleConectar-16",
+      "id": "aegoraGoogleConectar-17",
       "name": "¿Existe? (vuelta)"
     },
     {
@@ -479,7 +512,7 @@
         1400,
         300
       ],
-      "id": "aegoraGoogleConectar-17",
+      "id": "aegoraGoogleConectar-18",
       "name": "HTTP · Google token"
     },
     {
@@ -492,8 +525,9 @@
         1600,
         300
       ],
-      "id": "aegoraGoogleConectar-18",
-      "name": "Code · Permiso"
+      "id": "aegoraGoogleConectar-19",
+      "name": "Code · Permiso",
+      "onError": "continueErrorOutput"
     },
     {
       "parameters": {
@@ -527,7 +561,7 @@
         1800,
         300
       ],
-      "id": "aegoraGoogleConectar-19",
+      "id": "aegoraGoogleConectar-20",
       "name": "¿Permiso completo?"
     },
     {
@@ -562,7 +596,7 @@
         2000,
         200
       ],
-      "id": "aegoraGoogleConectar-20",
+      "id": "aegoraGoogleConectar-21",
       "name": "¿Crear «Citas Aegora»?"
     },
     {
@@ -596,7 +630,7 @@
         2200,
         100
       ],
-      "id": "aegoraGoogleConectar-21",
+      "id": "aegoraGoogleConectar-22",
       "name": "HTTP · Crear calendario"
     },
     {
@@ -609,8 +643,9 @@
         2400,
         300
       ],
-      "id": "aegoraGoogleConectar-22",
-      "name": "Code · Guardar"
+      "id": "aegoraGoogleConectar-23",
+      "name": "Code · Guardar",
+      "onError": "continueErrorOutput"
     },
     {
       "parameters": {
@@ -636,7 +671,7 @@
         2600,
         300
       ],
-      "id": "aegoraGoogleConectar-23",
+      "id": "aegoraGoogleConectar-24",
       "name": "HTTP · Guardar conexión",
       "credentials": {
         "httpHeaderAuth": {
@@ -655,8 +690,9 @@
         2800,
         300
       ],
-      "id": "aegoraGoogleConectar-24",
-      "name": "Code · Página final"
+      "id": "aegoraGoogleConectar-25",
+      "name": "Code · Página final",
+      "onError": "continueErrorOutput"
     },
     {
       "parameters": {
@@ -684,7 +720,7 @@
         3000,
         300
       ],
-      "id": "aegoraGoogleConectar-25",
+      "id": "aegoraGoogleConectar-26",
       "name": "Responder · listo"
     },
     {
@@ -713,7 +749,7 @@
         2000,
         600
       ],
-      "id": "aegoraGoogleConectar-26",
+      "id": "aegoraGoogleConectar-27",
       "name": "Responder · error vuelta"
     }
   ],
@@ -745,6 +781,13 @@
         [
           {
             "node": "¿Clave con forma?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Responder · fallo",
             "type": "main",
             "index": 0
           }
@@ -785,6 +828,13 @@
         [
           {
             "node": "¿Existe la conexión?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Responder · fallo",
             "type": "main",
             "index": 0
           }
@@ -839,6 +889,13 @@
             "type": "main",
             "index": 0
           }
+        ],
+        [
+          {
+            "node": "Responder · fallo",
+            "type": "main",
+            "index": 0
+          }
         ]
       ]
     },
@@ -879,6 +936,13 @@
             "type": "main",
             "index": 0
           }
+        ],
+        [
+          {
+            "node": "Responder · fallo",
+            "type": "main",
+            "index": 0
+          }
         ]
       ]
     },
@@ -916,6 +980,13 @@
         [
           {
             "node": "¿Permiso completo?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Responder · fallo",
             "type": "main",
             "index": 0
           }
@@ -977,6 +1048,13 @@
             "type": "main",
             "index": 0
           }
+        ],
+        [
+          {
+            "node": "Responder · fallo",
+            "type": "main",
+            "index": 0
+          }
         ]
       ]
     },
@@ -996,6 +1074,13 @@
         [
           {
             "node": "Responder · listo",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Responder · fallo",
             "type": "main",
             "index": 0
           }
