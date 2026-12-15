@@ -384,25 +384,34 @@ no_publicar() {
 
 # El export del tenant trae los secretos de los nodos Config en claro, igual que lo
 # renderizado: a un directorio 700 y fuera en cuanto se ha comparado.
-COMPARACION=""
-if [[ "$TODOS" != true ]] &&
-   [[ "$(docker inspect --format '{{.State.Status}}' "$N8N_CONTAINER" 2>/dev/null)" == "running" ]]; then
-  ACTUAL_DIR="$(mktemp -d)"
-  chmod 700 "$ACTUAL_DIR"
+# Devuelve 1 si no se pudo exportar, 2 si se exportó pero no se pudo comparar.
+comparar_con_tenant() {
+  local dir rc=0
+  dir="$(mktemp -d)"
+  chmod 700 "$dir"
   if docker exec "$N8N_CONTAINER" sh -c '
         rm -f /tmp/aegora-actual.json
         n8n export:workflow --all --output=/tmp/aegora-actual.json >/dev/null 2>&1' &&
-     docker cp "${N8N_CONTAINER}:/tmp/aegora-actual.json" "${ACTUAL_DIR}/actual.json" >/dev/null; then
-    COMPARACION="$(python3 "$DIFF" "$OUT" "${ACTUAL_DIR}/actual.json")" || {
-      docker exec "$N8N_CONTAINER" rm -f /tmp/aegora-actual.json || true
-      rm -rf "$ACTUAL_DIR"
-      fail "No se pudo comparar con lo que tiene ${N8N_CONTAINER}. Con --todos se importa todo sin comparar."
-    }
+     docker cp "${N8N_CONTAINER}:/tmp/aegora-actual.json" "${dir}/actual.json" >/dev/null; then
+    python3 "$DIFF" "$OUT" "${dir}/actual.json" || rc=2
   else
-    log "AVISO: no se pudo exportar lo que tiene ${N8N_CONTAINER}; se importa y publica todo."
+    rc=1
   fi
   docker exec "$N8N_CONTAINER" rm -f /tmp/aegora-actual.json || true
-  rm -rf "$ACTUAL_DIR"
+  rm -rf "$dir"
+  return "$rc"
+}
+
+COMPARACION=""
+if [[ "$TODOS" != true ]] &&
+   [[ "$(docker inspect --format '{{.State.Status}}' "$N8N_CONTAINER" 2>/dev/null)" == "running" ]]; then
+  rc=0
+  COMPARACION="$(comparar_con_tenant)" || rc=$?
+  case "$rc" in
+    0) ;;
+    1) COMPARACION=""; log "AVISO: no se pudo exportar lo que tiene ${N8N_CONTAINER}; se importa y publica todo." ;;
+    *) fail "No se pudo comparar con lo que tiene ${N8N_CONTAINER}. Con --todos se importa todo sin comparar." ;;
+  esac
 fi
 # Sin comparación (--todos, n8n parado o tenant nuevo): todo cuenta como cambio.
 if [[ -z "$COMPARACION" ]]; then
@@ -554,6 +563,47 @@ fi
 log "Reiniciando ${N8N_CONTAINER} (el CLI no afecta al proceso en marcha)…"
 reiniciar_y_esperar "$N8N_CONTAINER"
 log "n8n responde."
+
+# -----------------------------------------------------------------------------
+# Comprobar que lo publicado ESTÁ publicado. El 15/dic/2026 `publish:workflow` acabó
+# bien (salida 0, "Publicados: 1") y GOOGLE · Citas se quedó sin publicar tras el import
+# ("Deactivating workflow"): un temporizador que no corre no da ningún error, y se notó
+# porque las citas no llegaban a Google. Así que no se cree al CLI: se vuelve a exportar
+# y cada workflow que se publicó tiene que salir `igual` (mismo contenido y publicado en
+# su última versión). Si no, se publica otra vez, se reinicia y se mira de nuevo.
+# -----------------------------------------------------------------------------
+no_quedaron() {
+  local comp="$1" estado wid fichero detalle
+  while IFS=$'\t' read -r estado wid fichero detalle; do
+    [[ -n "$estado" && "$estado" != igual ]] || continue
+    if toca_publicar "$wid"; then
+      printf '%s\t%s\t%s\n' "$wid" "$fichero" "${estado}${detalle:+: ${detalle}}"
+    fi
+  done <<<"$comp"
+  return 0
+}
+if [[ ${#PUBLICAR_IDS[@]} -gt 0 ]]; then
+  for intento in 1 2; do
+    VERIF="$(comparar_con_tenant)" ||
+      fail "No se pudo volver a exportar ${N8N_CONTAINER} para comprobar la publicación. Míralo en el editor."
+    PENDIENTES="$(no_quedaron "$VERIF")"
+    if [[ -z "$PENDIENTES" ]]; then
+      log "Comprobado: los ${#PUBLICAR_IDS[@]} workflows están publicados en su última versión."
+      break
+    fi
+    if [[ "$intento" == 2 ]]; then
+      log "ERROR: siguen sin publicar (o distintos de lo renderizado) tras reintentarlo:"
+      while IFS=$'\t' read -r wid fichero motivo; do log "    ${fichero} (${wid}): ${motivo}"; done <<<"$PENDIENTES"
+      fail "Quedan workflows sin publicar. Publícalos desde el editor y vuelve a lanzar este comando para comprobarlo."
+    fi
+    log "AVISO: n8n dio por publicados workflows que no lo están; se publican otra vez:"
+    while IFS=$'\t' read -r wid fichero motivo; do
+      log "    ${fichero}: ${motivo}"
+      docker exec "$N8N_CONTAINER" n8n publish:workflow --id="$wid" 2>&1 | sed 's/^/      /' || true
+    done <<<"$PENDIENTES"
+    reiniciar_y_esperar "$N8N_CONTAINER"
+  done
+fi
 
 cat <<DONE
 

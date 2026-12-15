@@ -7,8 +7,8 @@
         "rule": {
           "interval": [
             {
-              "field": "minutes",
-              "minutesInterval": 1
+              "field": "seconds",
+              "secondsInterval": 15
             }
           ]
         }
@@ -20,7 +20,7 @@
         0
       ],
       "id": "aegoraGoogleCitas-01",
-      "name": "Cada minuto"
+      "name": "Cada 15 segundos"
     },
     {
       "parameters": {
@@ -803,7 +803,7 @@
     }
   ],
   "connections": {
-    "Cada minuto": {
+    "Cada 15 segundos": {
       "main": [
         [
           {

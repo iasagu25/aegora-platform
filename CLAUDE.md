@@ -1969,13 +1969,17 @@ conectó), y **no** `calendar.events`: la app no puede leer ni tocar sus otros e
       -> se le manda al empleado -> `/webhook/google/conectar?k=` -> pantalla de Google
       -> `/webhook/google/vuelta`: token, comprueba los dos permisos, crea «Citas Aegora»,
          guarda `refresh_token` -> un trigger marca sus citas futuras como pendientes
-    lectura (cada 5 min): `GOOGLE · Ocupado` -> `GOOGLE · Ocupado de uno` por conexión
+    lectura (cada minuto): `GOOGLE · Ocupado` -> `GOOGLE · Ocupado de uno` por conexión
       -> `freeBusy` de 60 días -> `bloqueos_externos` (solo la diferencia: borrar todo y
          volver a crear dejaría un instante sin bloqueos)
       -> el Booking API los cuenta como una cita de otro servicio (contrato §6.8 y §6.11)
-    escritura (cada minuto): `GOOGLE · Citas`, el diseño de `CALENDARIO · Outlook` (marca
+    escritura (cada 15 s): `GOOGLE · Citas`, el diseño de `CALENDARIO · Outlook` (marca
       `calendario_pendiente`, filas en `calendar_sync` con clave `google:<cita>`)
 
+- **Por qué no es instantáneo** (decidido 15/dic/2026): escribir va cada 15 s (una pasada
+  sin nada pendiente es una consulta y no guarda ejecución); leer lo ocupado, cada minuto.
+  La lectura no puede ser por aviso: los avisos de Google (`events.watch`) piden un permiso
+  que lee todos los eventos con su título, y se eligió `calendar.freebusy` a propósito.
 - **Si la lectura falla, los bloqueos de la anterior se quedan**: mejor un hueco de menos
   que ofrecer una hora en la que no está. Un `invalid_grant` (quitó el permiso, cambió la
   contraseña) deja la conexión en `error` con el motivo: hay que volver a mandarle el enlace.

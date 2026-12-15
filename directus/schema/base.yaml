@@ -638,7 +638,7 @@ collections:
       hidden: false
       icon: event_busy
       item_duplication_fields: null
-      note: Ratos ocupados del calendario de Google de cada empleado (solo inicio y fin). Los escribe n8n cada 5 minutos; el Booking API no ofrece esos huecos. No se edita a mano.
+      note: Ratos ocupados del calendario de Google de cada empleado (solo inicio y fin). Los escribe n8n cada minuto; el Booking API no ofrece esos huecos. No se edita a mano.
       preview_url: null
       singleton: false
       sort: 20
@@ -9592,7 +9592,7 @@ fields:
       group: null
       hidden: false
       interface: input
-      note: 'Mándaselo al empleado: lo abre en el móvil, Google le pide permiso y queda conectado. Sirve también para reconectar. Aparece en unos minutos tras crear la fila.'
+      note: 'Mándaselo al empleado: lo abre en el móvil, Google le pide permiso y queda conectado. Sirve también para reconectar. Aparece en un minuto tras crear la fila.'
       options: null
       readonly: true
       required: false
