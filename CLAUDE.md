@@ -1952,6 +1952,50 @@ panel y el resumen diario de las 8:00.
 clientes del empleado. Al suscribirse desde Outlook.com o Google, son sus servidores los que
 lo descargan. Va en el aviso del campo y es motivo para no reenviar el enlace.
 
+## Google Calendar del empleado: lo ocupado bloquea huecos y las citas se escriben (15/dic/2026, en prueba en `dev`)
+Para el empleado con una cuenta de Google personal (Gmail, sin Workspace; el primero, Arturo
+de `jca`). OAuth con la app de Google Cloud de Aegora (la misma de las credenciales `Google
+Calendar` y `Gmail` de `ops`), `secrets/google.env` en el VPS (`GOOGLE_CLIENT_ID`,
+`GOOGLE_CLIENT_SECRET`), que `render-workflows.sh` mete en los `Config` como secretos.
+
+**Dos calendarios a propósito, y es lo que evita que una cita se bloquee a sí misma**: lo
+ocupado se lee SOLO del calendario principal (`freeBusy`: inicio y fin, sin títulos, con las
+repeticiones ya resueltas), y nuestras citas se escriben en un calendario secundario
+**«Citas Aegora»** que crea la propia app y que no se lee nunca. Por eso los permisos son
+`calendar.freebusy` + `calendar.app.created` (+ `openid email` para saber qué cuenta
+conectó), y **no** `calendar.events`: la app no puede leer ni tocar sus otros eventos.
+
+    alta: fila en `conexiones_google` (panel, admin) -> `GOOGLE · Ocupado` escribe `enlace`
+      -> se le manda al empleado -> `/webhook/google/conectar?k=` -> pantalla de Google
+      -> `/webhook/google/vuelta`: token, comprueba los dos permisos, crea «Citas Aegora»,
+         guarda `refresh_token` -> un trigger marca sus citas futuras como pendientes
+    lectura (cada 5 min): `GOOGLE · Ocupado` -> `GOOGLE · Ocupado de uno` por conexión
+      -> `freeBusy` de 60 días -> `bloqueos_externos` (solo la diferencia: borrar todo y
+         volver a crear dejaría un instante sin bloqueos)
+      -> el Booking API los cuenta como una cita de otro servicio (contrato §6.8 y §6.11)
+    escritura (cada minuto): `GOOGLE · Citas`, el diseño de `CALENDARIO · Outlook` (marca
+      `calendario_pendiente`, filas en `calendar_sync` con clave `google:<cita>`)
+
+- **Si la lectura falla, los bloqueos de la anterior se quedan**: mejor un hueco de menos
+  que ofrecer una hora en la que no está. Un `invalid_grant` (quitó el permiso, cambió la
+  contraseña) deja la conexión en `error` con el motivo: hay que volver a mandarle el enlace.
+- El evento **no lleva el teléfono del cliente**, solo nombre, empresa, notas y el enlace a
+  la cita en el panel: es el móvil personal del empleado (misma decisión que los avisos por
+  WhatsApp). Y dice que cambiarlo ahí no avisa al cliente: es solo de ida.
+- El id del evento lo ponemos nosotros (la clave en hex): una creación repetida da 409 en vez
+  de un duplicado, y una cita anulada que vuelve se restaura con el PUT.
+- El gestor no ve ninguna de las dos colecciones (sin permiso: `conexiones_google` guarda el
+  permiso de Google). n8n tiene `delete` sobre `bloqueos_externos`, nada más.
+- **Verificación de Google pendiente**: con estos permisos (sensibles) la app pide
+  verificación; mientras no la tenga, quien conecta ve "Google no ha verificado esta app" y
+  la app cuenta hasta 100 usuarios en total. Para `dev` y para Arturo basta.
+- **Orden de despliegue**: el esquema (tabla `bloqueos_externos`) ANTES del Booking API que la
+  lee, o la disponibilidad falla entera. Por eso en `demo`/`ops`/`jca` llega con el release
+  que sube `BOOKING_REF`, cuyo `actualizar-tenant.sh` aplica el esquema antes del booking.
+- Si algún día se saca `CALENDARIO · Outlook` de `n8n/aparcados/`, los dos comparten
+  `calendario_pendiente` y el primero que desmarque deja al otro sin enterarse: habría que
+  darle a cada uno su marca.
+
 ## Sincronización Aegora → Outlook: fase 1 construida y APARCADA (7/oct/2026)
 **Aparcada hasta que haya un cliente con Microsoft 365** (`n8n/aparcados/`, fuera del render).
 Probada hasta el token: sale bien, con `aud` Graph y `roles: Calendars.ReadWrite`, y Graph

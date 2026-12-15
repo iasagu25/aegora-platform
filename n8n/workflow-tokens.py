@@ -81,6 +81,12 @@ SECRET_FIELDS = {
     # webhooks. Va aquí sobre todo por la dirección de VUELTA: sin esta entrada,
     # un export de un tenant configurado se traería la clave en claro a Git.
     "retell_api_key": ("REPLACE_RETELL_API_KEY", "RETELL_API_KEY"),
+    # La app OAuth de Google de Aegora (la misma en todos los tenants), con la que cada
+    # empleado conecta su Google Calendar (`GOOGLE · Conectar`, `GOOGLE · Ocupado`).
+    # Viven en secrets/google.env. El id no es secreto -- va en el enlace a Google --,
+    # pero viaja con el secreto y así no hay que mantenerlo en dos sitios.
+    "google_client_id": ("REPLACE_GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_ID"),
+    "google_client_secret": ("REPLACE_GOOGLE_CLIENT_SECRET", "GOOGLE_CLIENT_SECRET"),
 }
 
 # Ajustes de comportamiento que cambian por tenant. Viven en un campo de un nodo
@@ -127,6 +133,8 @@ SECRET_SHAPES = (
     (re.compile(r"\bghp_[A-Za-z0-9]{20,}"), "token de GitHub (ghp_…)"),
     (re.compile(r"\beyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{10,}\."), "JWT"),
     (re.compile(r"\bkey_[A-Za-z0-9]{24,}"), "clave de Retell (key_…)"),
+    (re.compile(r"\bGOCSPX-[A-Za-z0-9_-]{20,}"), "secreto de cliente de Google (GOCSPX-…)"),
+    (re.compile(r"\b1//0[A-Za-z0-9_-]{30,}"), "refresh token de Google (1//0…)"),
 )
 
 # Los `id` de credencial TAMBIÉN atan al tenant. El README heredado decía que

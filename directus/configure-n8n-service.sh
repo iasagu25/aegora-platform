@@ -343,6 +343,8 @@ Permissions:
   call_notes             create / read
   numeros_bloqueados     read
   calendar_sync          create / read / update   (qué evento de Outlook es cada cita)
+  conexiones_google      read / update            (permiso de Google de cada empleado)
+  bloqueos_externos      create / read / delete   (lo ocupado de su Google Calendar)
 
   solo lectura (config de booking, KB y personal):
   services · resources · service_resources · availability_rules
@@ -350,7 +352,8 @@ Permissions:
   employees              read / update   (update = el enlace .ics de cada uno)
 
 Not granted:
-  delete (salvo conversation_sessions, que lo purga SESSION · Cleanup)
+  delete (salvo conversation_sessions, que lo purga SESSION · Cleanup, y
+          bloqueos_externos, que se reemplaza en cada lectura)
   share
   admin access
   Data Studio access
@@ -483,6 +486,12 @@ const permissionModel = {
   // La escribe CALENDARIO · Outlook: qué evento corresponde a cada cita. Sin delete:
   // cuando una cita se cancela, la fila se queda en `sin_evento` y sirve de historial.
   calendar_sync: ['create', 'read', 'update'],
+  // GOOGLE · Conectar y GOOGLE · Ocupado: el permiso de Google de cada empleado (lo
+  // guarda al conectar, escribe el enlace, la última lectura y el error).
+  conexiones_google: ['read', 'update'],
+  // Lo ocupado del calendario de Google: se reemplaza en cada lectura, así que aquí
+  // sí hace falta delete -- un evento que el empleado borra deja de bloquear.
+  bloqueos_externos: ['create', 'read', 'delete'],
 };
 
 async function rawRequest(method, path, body = undefined, token = adminToken) {

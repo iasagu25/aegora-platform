@@ -1,0 +1,695 @@
+{
+  "id": "aegoraGoogleOcupadoUno",
+  "name": "GOOGLE · Ocupado de uno",
+  "nodes": [
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "conexion_id"
+            },
+            {
+              "name": "employee_id"
+            },
+            {
+              "name": "refresh_token"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "aegoraGoogleOcupadoUno-01",
+      "name": "Conexión"
+    },
+    {
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": true,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "g1",
+              "name": "directus_base_url",
+              "type": "string",
+              "value": "__DIRECTUS_BASE_URL__"
+            },
+            {
+              "id": "g2",
+              "name": "google_client_id",
+              "type": "string",
+              "value": "REPLACE_GOOGLE_CLIENT_ID"
+            },
+            {
+              "id": "g3",
+              "name": "google_client_secret",
+              "type": "string",
+              "value": "REPLACE_GOOGLE_CLIENT_SECRET"
+            },
+            {
+              "id": "g4",
+              "name": "dias",
+              "type": "string",
+              "value": "60"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        200,
+        0
+      ],
+      "id": "aegoraGoogleOcupadoUno-02",
+      "name": "Config (editar por tenant)"
+    },
+    {
+      "parameters": {
+        "url": "https://oauth2.googleapis.com/token",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "fullResponse": true
+            }
+          }
+        },
+        "method": "POST",
+        "sendBody": true,
+        "contentType": "form-urlencoded",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "client_id",
+              "value": "={{ $('Config (editar por tenant)').first().json.google_client_id }}"
+            },
+            {
+              "name": "client_secret",
+              "value": "={{ $('Config (editar por tenant)').first().json.google_client_secret }}"
+            },
+            {
+              "name": "refresh_token",
+              "value": "={{ $('Conexión').first().json.refresh_token }}"
+            },
+            {
+              "name": "grant_type",
+              "value": "refresh_token"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        400,
+        0
+      ],
+      "id": "aegoraGoogleOcupadoUno-03",
+      "name": "HTTP · Renovar token"
+    },
+    {
+      "parameters": {
+        "jsCode": "\n// `invalid_grant` = el permiso ya no vale (el empleado lo quitó desde su cuenta de\n// Google, cambió la contraseña o la app se quedó 6 meses sin usarse). No se arregla\n// reintentando: hay que volver a mandarle el enlace. Los bloqueos que había se quedan:\n// mejor algún hueco de menos que ofrecer horas en las que no está.\nconst r = $json ?? {};\nconst b = r.body || {};\nif (r.statusCode === 200 && b.access_token) return [{ json: { ok: true, access_token: b.access_token } }];\nconst revocado = b.error === 'invalid_grant';\nreturn [{ json: { ok: false, revocado,\n  error: revocado ? 'Google ha retirado el permiso: hay que volver a mandarle el enlace para reconectar.'\n                  : `renovar token: ${r.statusCode} ${JSON.stringify(b).slice(0, 300)}` } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        600,
+        0
+      ],
+      "id": "aegoraGoogleOcupadoUno-04",
+      "name": "Code · Token"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "c1",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": ""
+            }
+          ]
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        800,
+        0
+      ],
+      "id": "aegoraGoogleOcupadoUno-05",
+      "name": "¿Token?"
+    },
+    {
+      "parameters": {
+        "url": "https://www.googleapis.com/calendar/v3/freeBusy",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "fullResponse": true
+            }
+          }
+        },
+        "method": "POST",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $json.access_token }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ timeMin: new Date().toISOString(), timeMax: new Date(Date.now() + Number($('Config (editar por tenant)').first().json.dias) * 86400000).toISOString(), timeZone: 'UTC', items: [{ id: 'primary' }] }) }}"
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1000,
+        -100
+      ],
+      "id": "aegoraGoogleOcupadoUno-06",
+      "name": "HTTP · freeBusy"
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Config (editar por tenant)').first().json.directus_base_url }}/items/resources",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "fullResponse": true
+            }
+          }
+        },
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "specifyQuery": "json",
+        "jsonQuery": "={{ JSON.stringify({ filter: JSON.stringify({ employee_id: { _eq: $('Conexión').first().json.employee_id } }), fields: 'id', limit: -1 }) }}"
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1200,
+        -100
+      ],
+      "id": "aegoraGoogleOcupadoUno-07",
+      "name": "HTTP · Recursos del empleado",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "__CRED_DIRECTUS__",
+          "name": "Directus"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Config (editar por tenant)').first().json.directus_base_url }}/items/bloqueos_externos",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "fullResponse": true
+            }
+          }
+        },
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "specifyQuery": "json",
+        "jsonQuery": "={{ JSON.stringify({ filter: JSON.stringify({ resource_id: { employee_id: { _eq: $('Conexión').first().json.employee_id } } }), fields: 'id,resource_id,start_at,end_at', limit: -1 }) }}"
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1400,
+        -100
+      ],
+      "id": "aegoraGoogleOcupadoUno-08",
+      "name": "HTTP · Bloqueos actuales",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "__CRED_DIRECTUS__",
+          "name": "Directus"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "\n// Lo ocupado del calendario PRINCIPAL del empleado (el «Citas Aegora» donde escribimos\n// nuestras citas no se lee: si se leyera, cada cita se bloquearía a sí misma).\n// freeBusy ya trae los eventos repetidos expandidos, las zonas horarias resueltas y sin\n// título: solo inicio y fin. Los eventos marcados «Disponible» no salen.\n//\n// Se compara con lo que ya hay y solo se borra y se crea la diferencia: reemplazarlo todo\n// dejaría un instante sin bloqueos en el que se podría reservar encima.\n// Si algo falla NO se borra nada: los bloqueos de la lectura anterior siguen valiendo.\nconst fb = $('HTTP · freeBusy').first().json ?? {};\nconst rec = $('HTTP · Recursos del empleado').first().json ?? {};\nconst act = $json ?? {};\nconst fallo = (que, r) => [{ json: { ok: false, error: `${que}: ${r.statusCode} ${JSON.stringify(r.body || {}).slice(0, 300)}` } }];\nif (fb.statusCode !== 200) return fallo('freeBusy', fb);\nconst cal = ((fb.body || {}).calendars || {}).primary || {};\nif (Array.isArray(cal.errors) && cal.errors.length) return fallo('freeBusy primary', { statusCode: 200, body: cal.errors });\nif (rec.statusCode !== 200) return fallo('recursos', rec);\nif (act.statusCode !== 200) return fallo('bloqueos', act);\n\nconst recursos = ((rec.body || {}).data || []).map((x) => x.id);\nconst ahora = Date.now();\nconst clave = (r, s, e) => `${r}|${Date.parse(s)}|${Date.parse(e)}`;\nconst nuevos = new Map();\nfor (const r of recursos) {\n  for (const b of (cal.busy || [])) {\n    if (Date.parse(b.end) <= ahora) continue;\n    nuevos.set(clave(r, b.start, b.end), { resource_id: r, start_at: b.start, end_at: b.end, origen: 'google' });\n  }\n}\nconst borrar = [];\nfor (const b of ((act.body || {}).data || [])) {\n  const k = clave(b.resource_id, b.start_at, b.end_at);\n  // Lo ya pasado sobra, y lo que ya no está en Google deja de bloquear.\n  if (Date.parse(b.end_at) <= ahora || !nuevos.has(k)) borrar.push(b.id);\n  else nuevos.delete(k);\n}\nreturn [{ json: { ok: true, borrar, crear: [...nuevos.values()], recursos: recursos.length, ocupados: (cal.busy || []).length } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1600,
+        -100
+      ],
+      "id": "aegoraGoogleOcupadoUno-09",
+      "name": "Code · Diferencias"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "c1",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": ""
+            }
+          ]
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1800,
+        -100
+      ],
+      "id": "aegoraGoogleOcupadoUno-10",
+      "name": "¿Leído bien?"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "c1",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "leftValue": "={{ $json.borrar.length > 0 }}",
+              "rightValue": ""
+            }
+          ]
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2000,
+        -200
+      ],
+      "id": "aegoraGoogleOcupadoUno-11",
+      "name": "¿Algo que borrar?"
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Config (editar por tenant)').first().json.directus_base_url }}/items/bloqueos_externos",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "fullResponse": true
+            }
+          }
+        },
+        "method": "DELETE",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($('Code · Diferencias').first().json.borrar) }}"
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        2200,
+        -300
+      ],
+      "id": "aegoraGoogleOcupadoUno-12",
+      "name": "HTTP · Borrar bloqueos",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "__CRED_DIRECTUS__",
+          "name": "Directus"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "c1",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "leftValue": "={{ $('Code · Diferencias').first().json.crear.length > 0 }}",
+              "rightValue": ""
+            }
+          ]
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2400,
+        -200
+      ],
+      "id": "aegoraGoogleOcupadoUno-13",
+      "name": "¿Algo que crear?"
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Config (editar por tenant)').first().json.directus_base_url }}/items/bloqueos_externos",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "fullResponse": true
+            }
+          }
+        },
+        "method": "POST",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($('Code · Diferencias').first().json.crear) }}"
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        2600,
+        -300
+      ],
+      "id": "aegoraGoogleOcupadoUno-14",
+      "name": "HTTP · Crear bloqueos",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "__CRED_DIRECTUS__",
+          "name": "Directus"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "\n// Lo que se guarda en la conexión: la hora de la lectura si fue bien, o el error. Un fallo\n// al borrar o crear también es un fallo: los bloqueos pueden haberse quedado a medias.\nconst n = (x) => $(x).isExecuted ? ($(x).first().json ?? {}) : null;\nconst tok = $('Code · Token').first().json;\nconst dif = $('Code · Diferencias').isExecuted ? $('Code · Diferencias').first().json : null;\nlet error = null;\nif (!tok.ok) error = tok.error;\nelse if (dif && !dif.ok) error = dif.error;\nelse {\n  for (const x of ['HTTP · Borrar bloqueos', 'HTTP · Crear bloqueos']) {\n    const r = n(x);\n    if (r && !(r.statusCode >= 200 && r.statusCode < 300)) error = `${x}: ${r.statusCode} ${JSON.stringify(r.body || {}).slice(0, 300)}`;\n  }\n}\nconst cambios = error\n  ? { ultimo_error: `${new Date().toISOString()} · ${error}`, ...(tok.revocado ? { estado: 'error' } : {}) }\n  : { ultimo_error: null, ultima_lectura: new Date().toISOString() };\nreturn [{ json: { cambios, borrados: dif && dif.ok ? dif.borrar.length : 0, creados: dif && dif.ok ? dif.crear.length : 0, error } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2800,
+        0
+      ],
+      "id": "aegoraGoogleOcupadoUno-15",
+      "name": "Code · Resultado"
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Config (editar por tenant)').first().json.directus_base_url }}/items/conexiones_google/{{ $('Conexión').first().json.conexion_id }}",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "fullResponse": true
+            }
+          }
+        },
+        "method": "PATCH",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.cambios) }}"
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        3000,
+        0
+      ],
+      "id": "aegoraGoogleOcupadoUno-16",
+      "name": "HTTP · Guardar lectura",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "__CRED_DIRECTUS__",
+          "name": "Directus"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Conexión": {
+      "main": [
+        [
+          {
+            "node": "Config (editar por tenant)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config (editar por tenant)": {
+      "main": [
+        [
+          {
+            "node": "HTTP · Renovar token",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP · Renovar token": {
+      "main": [
+        [
+          {
+            "node": "Code · Token",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code · Token": {
+      "main": [
+        [
+          {
+            "node": "¿Token?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Token?": {
+      "main": [
+        [
+          {
+            "node": "HTTP · freeBusy",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Code · Resultado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP · freeBusy": {
+      "main": [
+        [
+          {
+            "node": "HTTP · Recursos del empleado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP · Recursos del empleado": {
+      "main": [
+        [
+          {
+            "node": "HTTP · Bloqueos actuales",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP · Bloqueos actuales": {
+      "main": [
+        [
+          {
+            "node": "Code · Diferencias",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code · Diferencias": {
+      "main": [
+        [
+          {
+            "node": "¿Leído bien?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Leído bien?": {
+      "main": [
+        [
+          {
+            "node": "¿Algo que borrar?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Code · Resultado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Algo que borrar?": {
+      "main": [
+        [
+          {
+            "node": "HTTP · Borrar bloqueos",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "¿Algo que crear?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP · Borrar bloqueos": {
+      "main": [
+        [
+          {
+            "node": "¿Algo que crear?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Algo que crear?": {
+      "main": [
+        [
+          {
+            "node": "HTTP · Crear bloqueos",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Code · Resultado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP · Crear bloqueos": {
+      "main": [
+        [
+          {
+            "node": "Code · Resultado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code · Resultado": {
+      "main": [
+        [
+          {
+            "node": "HTTP · Guardar lectura",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "all",
+    "timezone": "Europe/Madrid"
+  }
+}

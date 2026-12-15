@@ -466,6 +466,18 @@ const collectionTranslations = {
     translation: 'Sincronización de calendario',
   },
 
+  conexiones_google: {
+    singular: 'Conexión con Google',
+    plural: 'Conexiones con Google',
+    translation: 'Conexiones con Google',
+  },
+
+  bloqueos_externos: {
+    singular: 'Ocupado en Google',
+    plural: 'Ocupado en Google',
+    translation: 'Ocupado en Google',
+  },
+
   languages: {
     singular: 'Idioma',
     plural: 'Idiomas',
@@ -702,6 +714,30 @@ const fieldTranslations = {
     estado: 'Estado',
     error: 'Último error',
     date_updated: 'Última sincronización',
+  },
+
+  conexiones_google: {
+    id: 'ID',
+    employee_id: 'Empleado',
+    estado: 'Estado',
+    enlace: 'Enlace para conectar',
+    cuenta: 'Cuenta de Google',
+    ultima_lectura: 'Última lectura',
+    ultimo_error: 'Último error',
+    clave: 'Clave del enlace',
+    refresh_token: 'Permiso de Google',
+    calendario_id: 'Calendario «Citas Aegora»',
+    date_created: 'Fecha de creación',
+    date_updated: 'Última modificación',
+  },
+
+  bloqueos_externos: {
+    id: 'ID',
+    resource_id: 'Recurso',
+    start_at: 'Desde',
+    end_at: 'Hasta',
+    origen: 'Origen',
+    date_created: 'Leído',
   },
 
   conversation_messages: {

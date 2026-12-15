@@ -202,6 +202,25 @@ elif [[ -e "$RETELL_SECRETS" ]]; then
   RETELL_ESTADO="sin permiso para leer ${RETELL_SECRETS} (¿sudo?)"
 fi
 
+# La app OAuth de Google de Aegora, para conectar el Google Calendar de cada empleado.
+# Sin ella no se rompe nada: el enlace para conectar contesta que no está configurado y
+# no se lee ningún calendario.
+GOOGLE_SECRETS="${TENANT_ROOT}/secrets/google.env"
+GOOGLE_ESTADO="no encontrado -> nadie podrá conectar su Google Calendar (opcional)"
+if [[ -r "$GOOGLE_SECRETS" ]]; then
+  set -a
+  # shellcheck disable=SC1090
+  source "$GOOGLE_SECRETS"
+  set +a
+  if [[ -n "${GOOGLE_CLIENT_ID:-}" && -n "${GOOGLE_CLIENT_SECRET:-}" ]]; then
+    GOOGLE_ESTADO="se rellenan desde ${GOOGLE_SECRETS}"
+  else
+    GOOGLE_ESTADO="INCOMPLETO en ${GOOGLE_SECRETS}: hacen falta GOOGLE_CLIENT_ID y GOOGLE_CLIENT_SECRET"
+  fi
+elif [[ -e "$GOOGLE_SECRETS" ]]; then
+  GOOGLE_ESTADO="sin permiso para leer ${GOOGLE_SECRETS} (¿sudo?)"
+fi
+
 # Los `id` de credencial del tenant. n8n resuelve las credenciales por id y NO
 # por nombre (el README heredado decía lo contrario y es falso: falla con
 # "Credential with ID ... does not exist" aunque exista una con ese nombre), así
@@ -303,6 +322,9 @@ Secretos de WhatsApp:
 
 Secreto de Retell (firma del webhook de voz):
   ${RETELL_ESTADO}
+
+App de Google (conectar el Google Calendar de los empleados):
+  ${GOOGLE_ESTADO}
 
 Publicación:
   $([[ "$TODOS" == true ]] && echo "--todos: se importan y publican todos los seleccionados" \

@@ -1,0 +1,302 @@
+{
+  "id": "aegoraGoogleOcupado",
+  "name": "GOOGLE · Ocupado",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 5
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "id": "aegoraGoogleOcupado-01",
+      "name": "Cada 5 minutos"
+    },
+    {
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "g1",
+              "name": "directus_base_url",
+              "type": "string",
+              "value": "__DIRECTUS_BASE_URL__"
+            },
+            {
+              "id": "g2",
+              "name": "webhook_public_url",
+              "type": "string",
+              "value": "__WEBHOOK_PUBLIC_URL__"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        200,
+        0
+      ],
+      "id": "aegoraGoogleOcupado-02",
+      "name": "Config (editar por tenant)"
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.directus_base_url }}/items/conexiones_google",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "fullResponse": true
+            }
+          }
+        },
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "specifyQuery": "json",
+        "jsonQuery": "={{ JSON.stringify({ fields: 'id,clave,enlace,estado,employee_id,refresh_token', limit: -1 }) }}"
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        400,
+        0
+      ],
+      "id": "aegoraGoogleOcupado-03",
+      "name": "HTTP · Conexiones",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "__CRED_DIRECTUS__",
+          "name": "Directus"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "\n// Dos cosas por pasada:\n// - el enlace para conectar de cada fila (depende de la dirección pública del tenant, que\n//   la base de datos no conoce: por eso lo escribe n8n, como el del .ics);\n// - leer lo ocupado de cada calendario conectado, uno a uno en `GOOGLE · Ocupado de uno`.\n// Si Directus falla, la ejecución falla a la vista: no se lee nada y no se borra nada.\nconst c = $('Config (editar por tenant)').first().json;\nconst r = $json ?? {};\nif (r.statusCode !== 200 || !r.body || !Array.isArray(r.body.data)) {\n  throw new Error(`No se pudieron leer las conexiones: ${r.statusCode} ${JSON.stringify(r.body || {}).slice(0, 300)}`);\n}\nconst out = [];\nfor (const f of r.body.data) {\n  const enlace = f.clave ? `${c.webhook_public_url}/webhook/google/conectar?k=${f.clave}` : null;\n  if (enlace && f.enlace !== enlace) out.push({ json: { tipo: 'enlace', id: f.id, enlace, directus_base_url: c.directus_base_url } });\n  if (f.estado === 'conectada' && f.refresh_token && f.employee_id) {\n    out.push({ json: { tipo: 'leer', conexion_id: f.id, employee_id: f.employee_id, refresh_token: f.refresh_token } });\n  }\n}\nreturn out;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        600,
+        0
+      ],
+      "id": "aegoraGoogleOcupado-04",
+      "name": "Code · Repartir"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.tipo }}",
+                    "rightValue": "enlace",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "enlace"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.tipo }}",
+                    "rightValue": "leer",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "leer"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        800,
+        0
+      ],
+      "id": "aegoraGoogleOcupado-05",
+      "name": "¿Qué toca?"
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.directus_base_url }}/items/conexiones_google/{{ $json.id }}",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "fullResponse": true
+            }
+          }
+        },
+        "method": "PATCH",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ enlace: $json.enlace }) }}"
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1000,
+        -100
+      ],
+      "id": "aegoraGoogleOcupado-06",
+      "name": "HTTP · Guardar enlace",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "__CRED_DIRECTUS__",
+          "name": "Directus"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "aegoraGoogleOcupadoUno",
+          "mode": "id"
+        },
+        "mode": "each",
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "conexion_id": "={{ $json.conexion_id }}",
+            "employee_id": "={{ $json.employee_id }}",
+            "refresh_token": "={{ $json.refresh_token }}"
+          },
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1000,
+        100
+      ],
+      "id": "aegoraGoogleOcupado-07",
+      "name": "Execute · Ocupado de uno",
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {
+    "Cada 5 minutos": {
+      "main": [
+        [
+          {
+            "node": "Config (editar por tenant)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config (editar por tenant)": {
+      "main": [
+        [
+          {
+            "node": "HTTP · Conexiones",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP · Conexiones": {
+      "main": [
+        [
+          {
+            "node": "Code · Repartir",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code · Repartir": {
+      "main": [
+        [
+          {
+            "node": "¿Qué toca?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Qué toca?": {
+      "main": [
+        [
+          {
+            "node": "HTTP · Guardar enlace",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Execute · Ocupado de uno",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "all",
+    "timezone": "Europe/Madrid"
+  }
+}

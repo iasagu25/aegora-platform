@@ -597,6 +597,58 @@ collections:
       versioning: false
     schema:
       name: calendar_sync
+  - collection: conexiones_google
+    meta:
+      accountability: all
+      archive_app_filter: true
+      archive_field: null
+      archive_value: null
+      autosave_revision_interval: null
+      collapse: open
+      collection: conexiones_google
+      color: null
+      display_template: '{{employee_id.first_name}} · {{cuenta}} · {{estado}}'
+      group: null
+      hidden: false
+      icon: link
+      item_duplication_fields: null
+      note: 'Cuenta de Google conectada de cada empleado: de su calendario principal se lee lo ocupado y en «Citas Aegora» se escriben sus citas. La mantiene Aegora; el gestor no la ve (guarda el permiso de Google).'
+      preview_url: null
+      singleton: false
+      sort: 19
+      sort_field: null
+      status: active
+      translations: null
+      unarchive_value: null
+      versioning: false
+    schema:
+      name: conexiones_google
+  - collection: bloqueos_externos
+    meta:
+      accountability: all
+      archive_app_filter: true
+      archive_field: null
+      archive_value: null
+      autosave_revision_interval: null
+      collapse: open
+      collection: bloqueos_externos
+      color: null
+      display_template: '{{resource_id.name}} · {{start_at}}'
+      group: null
+      hidden: false
+      icon: event_busy
+      item_duplication_fields: null
+      note: Ratos ocupados del calendario de Google de cada empleado (solo inicio y fin). Los escribe n8n cada 5 minutos; el Booking API no ofrece esos huecos. No se edita a mano.
+      preview_url: null
+      singleton: false
+      sort: 20
+      sort_field: null
+      status: active
+      translations: null
+      unarchive_value: null
+      versioning: false
+    schema:
+      name: bloqueos_externos
 fields:
   - collection: appointment_resources
     field: id
@@ -9359,6 +9411,740 @@ fields:
       validation: null
       validation_message: null
       width: half
+  - collection: conexiones_google
+    field: id
+    type: uuid
+    meta:
+      collection: conexiones_google
+      conditions: null
+      display: null
+      display_options: null
+      field: id
+      group: null
+      hidden: true
+      interface: input
+      note: null
+      options: null
+      readonly: true
+      required: false
+      searchable: true
+      sort: 99
+      special:
+      - uuid
+      translations: null
+      validation: null
+      validation_message: null
+      width: full
+    schema:
+      name: id
+      table: conexiones_google
+      data_type: uuid
+      default_value: null
+      max_length: null
+      numeric_precision: null
+      numeric_scale: null
+      is_nullable: false
+      is_unique: true
+      is_indexed: false
+      is_primary_key: true
+      is_generated: false
+      generation_expression: null
+      has_auto_increment: false
+      foreign_key_table: null
+      foreign_key_column: null
+  - collection: conexiones_google
+    field: employee_id
+    type: uuid
+    meta:
+      collection: conexiones_google
+      conditions: null
+      display: null
+      display_options: null
+      field: employee_id
+      group: null
+      hidden: false
+      interface: select-dropdown-m2o
+      note: El empleado cuyo calendario se conecta. Uno por empleado.
+      options: null
+      readonly: false
+      required: true
+      searchable: true
+      sort: 1
+      special:
+      - m2o
+      translations: null
+      validation: null
+      validation_message: null
+      width: half
+    schema:
+      name: employee_id
+      table: conexiones_google
+      data_type: uuid
+      default_value: null
+      max_length: null
+      numeric_precision: null
+      numeric_scale: null
+      is_nullable: false
+      is_unique: true
+      is_indexed: true
+      is_primary_key: false
+      is_generated: false
+      generation_expression: null
+      has_auto_increment: false
+      foreign_key_table: employees
+      foreign_key_column: id
+  - collection: conexiones_google
+    field: estado
+    type: string
+    meta:
+      collection: conexiones_google
+      conditions: null
+      display: null
+      display_options: null
+      field: estado
+      group: null
+      hidden: false
+      interface: select-dropdown
+      note: null
+      options:
+        choices:
+        - text: Pendiente de conectar
+          value: pendiente
+        - text: Conectada
+          value: conectada
+        - text: Error
+          value: error
+      readonly: true
+      required: false
+      searchable: true
+      sort: 2
+      special: null
+      translations: null
+      validation: null
+      validation_message: null
+      width: half
+    schema:
+      name: estado
+      table: conexiones_google
+      data_type: character varying
+      default_value: pendiente
+      max_length: 32
+      numeric_precision: null
+      numeric_scale: null
+      is_nullable: true
+      is_unique: false
+      is_indexed: false
+      is_primary_key: false
+      is_generated: false
+      generation_expression: null
+      has_auto_increment: false
+      foreign_key_table: null
+      foreign_key_column: null
+  - collection: conexiones_google
+    field: enlace
+    type: string
+    meta:
+      collection: conexiones_google
+      conditions: null
+      display: null
+      display_options: null
+      field: enlace
+      group: null
+      hidden: false
+      interface: input
+      note: 'Mándaselo al empleado: lo abre en el móvil, Google le pide permiso y queda conectado. Sirve también para reconectar. Aparece en unos minutos tras crear la fila.'
+      options: null
+      readonly: true
+      required: false
+      searchable: true
+      sort: 3
+      special: null
+      translations: null
+      validation: null
+      validation_message: null
+      width: full
+    schema:
+      name: enlace
+      table: conexiones_google
+      data_type: character varying
+      default_value: null
+      max_length: 255
+      numeric_precision: null
+      numeric_scale: null
+      is_nullable: true
+      is_unique: false
+      is_indexed: false
+      is_primary_key: false
+      is_generated: false
+      generation_expression: null
+      has_auto_increment: false
+      foreign_key_table: null
+      foreign_key_column: null
+  - collection: conexiones_google
+    field: cuenta
+    type: string
+    meta:
+      collection: conexiones_google
+      conditions: null
+      display: null
+      display_options: null
+      field: cuenta
+      group: null
+      hidden: false
+      interface: input
+      note: La cuenta de Google que dio el permiso.
+      options: null
+      readonly: true
+      required: false
+      searchable: true
+      sort: 4
+      special: null
+      translations: null
+      validation: null
+      validation_message: null
+      width: half
+    schema:
+      name: cuenta
+      table: conexiones_google
+      data_type: character varying
+      default_value: null
+      max_length: 255
+      numeric_precision: null
+      numeric_scale: null
+      is_nullable: true
+      is_unique: false
+      is_indexed: false
+      is_primary_key: false
+      is_generated: false
+      generation_expression: null
+      has_auto_increment: false
+      foreign_key_table: null
+      foreign_key_column: null
+  - collection: conexiones_google
+    field: ultima_lectura
+    type: timestamp
+    meta:
+      collection: conexiones_google
+      conditions: null
+      display: null
+      display_options: null
+      field: ultima_lectura
+      group: null
+      hidden: false
+      interface: datetime
+      note: Última vez que se leyó lo ocupado de su calendario.
+      options: null
+      readonly: true
+      required: false
+      searchable: true
+      sort: 5
+      special: null
+      translations: null
+      validation: null
+      validation_message: null
+      width: half
+    schema:
+      name: ultima_lectura
+      table: conexiones_google
+      data_type: timestamp with time zone
+      default_value: null
+      max_length: null
+      numeric_precision: null
+      numeric_scale: null
+      is_nullable: true
+      is_unique: false
+      is_indexed: false
+      is_primary_key: false
+      is_generated: false
+      generation_expression: null
+      has_auto_increment: false
+      foreign_key_table: null
+      foreign_key_column: null
+  - collection: conexiones_google
+    field: ultimo_error
+    type: text
+    meta:
+      collection: conexiones_google
+      conditions: null
+      display: null
+      display_options: null
+      field: ultimo_error
+      group: null
+      hidden: false
+      interface: input-multiline
+      note: Lo que respondió Google la última vez que falló. Si dice que hay que reconectar, vuelve a mandarle el enlace.
+      options: null
+      readonly: true
+      required: false
+      searchable: true
+      sort: 6
+      special: null
+      translations: null
+      validation: null
+      validation_message: null
+      width: full
+    schema:
+      name: ultimo_error
+      table: conexiones_google
+      data_type: text
+      default_value: null
+      max_length: null
+      numeric_precision: null
+      numeric_scale: null
+      is_nullable: true
+      is_unique: false
+      is_indexed: false
+      is_primary_key: false
+      is_generated: false
+      generation_expression: null
+      has_auto_increment: false
+      foreign_key_table: null
+      foreign_key_column: null
+  - collection: conexiones_google
+    field: clave
+    type: string
+    meta:
+      collection: conexiones_google
+      conditions: null
+      display: null
+      display_options: null
+      field: clave
+      group: null
+      hidden: true
+      interface: input
+      note: La pone la base de datos. Vaciarla invalida el enlace y genera otro.
+      options: null
+      readonly: true
+      required: false
+      searchable: true
+      sort: 90
+      special: null
+      translations: null
+      validation: null
+      validation_message: null
+      width: full
+    schema:
+      name: clave
+      table: conexiones_google
+      data_type: character varying
+      default_value: null
+      max_length: 64
+      numeric_precision: null
+      numeric_scale: null
+      is_nullable: true
+      is_unique: true
+      is_indexed: true
+      is_primary_key: false
+      is_generated: false
+      generation_expression: null
+      has_auto_increment: false
+      foreign_key_table: null
+      foreign_key_column: null
+  - collection: conexiones_google
+    field: refresh_token
+    type: text
+    meta:
+      collection: conexiones_google
+      conditions: null
+      display: null
+      display_options: null
+      field: refresh_token
+      group: null
+      hidden: true
+      interface: input
+      note: null
+      options: null
+      readonly: true
+      required: false
+      searchable: true
+      sort: 91
+      special: null
+      translations: null
+      validation: null
+      validation_message: null
+      width: full
+    schema:
+      name: refresh_token
+      table: conexiones_google
+      data_type: text
+      default_value: null
+      max_length: null
+      numeric_precision: null
+      numeric_scale: null
+      is_nullable: true
+      is_unique: false
+      is_indexed: false
+      is_primary_key: false
+      is_generated: false
+      generation_expression: null
+      has_auto_increment: false
+      foreign_key_table: null
+      foreign_key_column: null
+  - collection: conexiones_google
+    field: calendario_id
+    type: string
+    meta:
+      collection: conexiones_google
+      conditions: null
+      display: null
+      display_options: null
+      field: calendario_id
+      group: null
+      hidden: true
+      interface: input
+      note: null
+      options: null
+      readonly: true
+      required: false
+      searchable: true
+      sort: 92
+      special: null
+      translations: null
+      validation: null
+      validation_message: null
+      width: full
+    schema:
+      name: calendario_id
+      table: conexiones_google
+      data_type: character varying
+      default_value: null
+      max_length: 255
+      numeric_precision: null
+      numeric_scale: null
+      is_nullable: true
+      is_unique: false
+      is_indexed: false
+      is_primary_key: false
+      is_generated: false
+      generation_expression: null
+      has_auto_increment: false
+      foreign_key_table: null
+      foreign_key_column: null
+  - collection: conexiones_google
+    field: date_created
+    type: timestamp
+    meta:
+      collection: conexiones_google
+      conditions: null
+      display: null
+      display_options: null
+      field: date_created
+      group: null
+      hidden: true
+      interface: datetime
+      note: null
+      options: null
+      readonly: true
+      required: false
+      searchable: true
+      sort: 93
+      special:
+      - date-created
+      translations: null
+      validation: null
+      validation_message: null
+      width: full
+    schema:
+      name: date_created
+      table: conexiones_google
+      data_type: timestamp with time zone
+      default_value: null
+      max_length: null
+      numeric_precision: null
+      numeric_scale: null
+      is_nullable: true
+      is_unique: false
+      is_indexed: false
+      is_primary_key: false
+      is_generated: false
+      generation_expression: null
+      has_auto_increment: false
+      foreign_key_table: null
+      foreign_key_column: null
+  - collection: conexiones_google
+    field: date_updated
+    type: timestamp
+    meta:
+      collection: conexiones_google
+      conditions: null
+      display: null
+      display_options: null
+      field: date_updated
+      group: null
+      hidden: true
+      interface: datetime
+      note: null
+      options: null
+      readonly: true
+      required: false
+      searchable: true
+      sort: 94
+      special:
+      - date-updated
+      translations: null
+      validation: null
+      validation_message: null
+      width: full
+    schema:
+      name: date_updated
+      table: conexiones_google
+      data_type: timestamp with time zone
+      default_value: null
+      max_length: null
+      numeric_precision: null
+      numeric_scale: null
+      is_nullable: true
+      is_unique: false
+      is_indexed: false
+      is_primary_key: false
+      is_generated: false
+      generation_expression: null
+      has_auto_increment: false
+      foreign_key_table: null
+      foreign_key_column: null
+  - collection: bloqueos_externos
+    field: id
+    type: uuid
+    meta:
+      collection: bloqueos_externos
+      conditions: null
+      display: null
+      display_options: null
+      field: id
+      group: null
+      hidden: true
+      interface: input
+      note: null
+      options: null
+      readonly: true
+      required: false
+      searchable: true
+      sort: 99
+      special:
+      - uuid
+      translations: null
+      validation: null
+      validation_message: null
+      width: full
+    schema:
+      name: id
+      table: bloqueos_externos
+      data_type: uuid
+      default_value: null
+      max_length: null
+      numeric_precision: null
+      numeric_scale: null
+      is_nullable: false
+      is_unique: true
+      is_indexed: false
+      is_primary_key: true
+      is_generated: false
+      generation_expression: null
+      has_auto_increment: false
+      foreign_key_table: null
+      foreign_key_column: null
+  - collection: bloqueos_externos
+    field: resource_id
+    type: uuid
+    meta:
+      collection: bloqueos_externos
+      conditions: null
+      display: null
+      display_options: null
+      field: resource_id
+      group: null
+      hidden: false
+      interface: select-dropdown-m2o
+      note: null
+      options: null
+      readonly: true
+      required: false
+      searchable: true
+      sort: 1
+      special:
+      - m2o
+      translations: null
+      validation: null
+      validation_message: null
+      width: full
+    schema:
+      name: resource_id
+      table: bloqueos_externos
+      data_type: uuid
+      default_value: null
+      max_length: null
+      numeric_precision: null
+      numeric_scale: null
+      is_nullable: false
+      is_unique: false
+      is_indexed: true
+      is_primary_key: false
+      is_generated: false
+      generation_expression: null
+      has_auto_increment: false
+      foreign_key_table: resources
+      foreign_key_column: id
+  - collection: bloqueos_externos
+    field: start_at
+    type: timestamp
+    meta:
+      collection: bloqueos_externos
+      conditions: null
+      display: null
+      display_options: null
+      field: start_at
+      group: null
+      hidden: false
+      interface: datetime
+      note: null
+      options: null
+      readonly: true
+      required: false
+      searchable: true
+      sort: 2
+      special: null
+      translations: null
+      validation: null
+      validation_message: null
+      width: half
+    schema:
+      name: start_at
+      table: bloqueos_externos
+      data_type: timestamp with time zone
+      default_value: null
+      max_length: null
+      numeric_precision: null
+      numeric_scale: null
+      is_nullable: false
+      is_unique: false
+      is_indexed: true
+      is_primary_key: false
+      is_generated: false
+      generation_expression: null
+      has_auto_increment: false
+      foreign_key_table: null
+      foreign_key_column: null
+  - collection: bloqueos_externos
+    field: end_at
+    type: timestamp
+    meta:
+      collection: bloqueos_externos
+      conditions: null
+      display: null
+      display_options: null
+      field: end_at
+      group: null
+      hidden: false
+      interface: datetime
+      note: null
+      options: null
+      readonly: true
+      required: false
+      searchable: true
+      sort: 3
+      special: null
+      translations: null
+      validation: null
+      validation_message: null
+      width: half
+    schema:
+      name: end_at
+      table: bloqueos_externos
+      data_type: timestamp with time zone
+      default_value: null
+      max_length: null
+      numeric_precision: null
+      numeric_scale: null
+      is_nullable: false
+      is_unique: false
+      is_indexed: false
+      is_primary_key: false
+      is_generated: false
+      generation_expression: null
+      has_auto_increment: false
+      foreign_key_table: null
+      foreign_key_column: null
+  - collection: bloqueos_externos
+    field: origen
+    type: string
+    meta:
+      collection: bloqueos_externos
+      conditions: null
+      display: null
+      display_options: null
+      field: origen
+      group: null
+      hidden: false
+      interface: input
+      note: null
+      options: null
+      readonly: true
+      required: false
+      searchable: true
+      sort: 4
+      special: null
+      translations: null
+      validation: null
+      validation_message: null
+      width: half
+    schema:
+      name: origen
+      table: bloqueos_externos
+      data_type: character varying
+      default_value: google
+      max_length: 32
+      numeric_precision: null
+      numeric_scale: null
+      is_nullable: true
+      is_unique: false
+      is_indexed: false
+      is_primary_key: false
+      is_generated: false
+      generation_expression: null
+      has_auto_increment: false
+      foreign_key_table: null
+      foreign_key_column: null
+  - collection: bloqueos_externos
+    field: date_created
+    type: timestamp
+    meta:
+      collection: bloqueos_externos
+      conditions: null
+      display: null
+      display_options: null
+      field: date_created
+      group: null
+      hidden: false
+      interface: datetime
+      note: null
+      options: null
+      readonly: true
+      required: false
+      searchable: true
+      sort: 5
+      special:
+      - date-created
+      translations: null
+      validation: null
+      validation_message: null
+      width: half
+    schema:
+      name: date_created
+      table: bloqueos_externos
+      data_type: timestamp with time zone
+      default_value: null
+      max_length: null
+      numeric_precision: null
+      numeric_scale: null
+      is_nullable: true
+      is_unique: false
+      is_indexed: false
+      is_primary_key: false
+      is_generated: false
+      generation_expression: null
+      has_auto_increment: false
+      foreign_key_table: null
+      foreign_key_column: null
 systemFields:
   - collection: directus_activity
     field: timestamp
@@ -9913,3 +10699,45 @@ relations:
       constraint_name: numeros_bloqueados_user_created_foreign
       on_update: NO ACTION
       on_delete: SET NULL
+  - collection: conexiones_google
+    field: employee_id
+    related_collection: employees
+    meta:
+      junction_field: null
+      many_collection: conexiones_google
+      many_field: employee_id
+      one_allowed_collections: null
+      one_collection: employees
+      one_collection_field: null
+      one_deselect_action: delete
+      one_field: null
+      sort_field: null
+    schema:
+      table: conexiones_google
+      column: employee_id
+      foreign_key_table: employees
+      foreign_key_column: id
+      constraint_name: conexiones_google_employee_id_foreign
+      on_update: NO ACTION
+      on_delete: CASCADE
+  - collection: bloqueos_externos
+    field: resource_id
+    related_collection: resources
+    meta:
+      junction_field: null
+      many_collection: bloqueos_externos
+      many_field: resource_id
+      one_allowed_collections: null
+      one_collection: resources
+      one_collection_field: null
+      one_deselect_action: delete
+      one_field: null
+      sort_field: null
+    schema:
+      table: bloqueos_externos
+      column: resource_id
+      foreign_key_table: resources
+      foreign_key_column: id
+      constraint_name: bloqueos_externos_resource_id_foreign
+      on_update: NO ACTION
+      on_delete: CASCADE

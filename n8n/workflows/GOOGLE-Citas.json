@@ -1,0 +1,1102 @@
+{
+  "id": "aegoraGoogleCitas",
+  "name": "GOOGLE · Citas",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 1
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "id": "aegoraGoogleCitas-01",
+      "name": "Cada minuto"
+    },
+    {
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "g1",
+              "name": "directus_base_url",
+              "type": "string",
+              "value": "__DIRECTUS_BASE_URL__"
+            },
+            {
+              "id": "g2",
+              "name": "webhook_public_url",
+              "type": "string",
+              "value": "__WEBHOOK_PUBLIC_URL__"
+            },
+            {
+              "id": "g3",
+              "name": "google_client_id",
+              "type": "string",
+              "value": "REPLACE_GOOGLE_CLIENT_ID"
+            },
+            {
+              "id": "g4",
+              "name": "google_client_secret",
+              "type": "string",
+              "value": "REPLACE_GOOGLE_CLIENT_SECRET"
+            },
+            {
+              "id": "g5",
+              "name": "lote",
+              "type": "string",
+              "value": "50"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        200,
+        0
+      ],
+      "id": "aegoraGoogleCitas-02",
+      "name": "Config (editar por tenant)"
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Config (editar por tenant)').first().json.directus_base_url }}/items/appointments",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "fullResponse": true
+            }
+          }
+        },
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "specifyQuery": "json",
+        "jsonQuery": "={{ JSON.stringify({ filter: JSON.stringify({ calendario_pendiente: { _eq: true } }), sort: 'start_at', limit: Number($json.lote), fields: ['id','start_at','end_at','status','title','notes','updated_at','service_id.id','service_id.name','contact_id.first_name','contact_id.last_name','contact_id.company','recursos.role','recursos.resource_id.id','recursos.resource_id.capacity','recursos.resource_id.employee_id.id','recursos.resource_id.employee_id.status'].join(',') }) }}"
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        400,
+        0
+      ],
+      "id": "aegoraGoogleCitas-03",
+      "name": "HTTP · Citas pendientes",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "__CRED_DIRECTUS__",
+          "name": "Directus"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "\n// Las citas que han cambiado (`calendario_pendiente`, lo pone un trigger de la base de\n// datos: cubre Booking API, panel y SQL). Para cada una: quién la atiende (`primary`) y\n// con qué clave se la reconoce en `calendar_sync`.\n// - La clave lleva `google:` delante: la tabla la comparte con la sincronización de\n//   Outlook (aparcada), y una misma cita puede estar en las dos.\n// - En una clase en grupo (capacidad > 1) la clave es la de la CLASE: un evento con la\n//   lista de apuntados, no diez eventos encima unos de otros.\n// Un fallo de Directus para el workflow a la vista: seguir con una lista vacía borraría\n// eventos que sí existen.\nconst r = $json ?? {};\nif (!(r.statusCode >= 200 && r.statusCode < 300)) {\n  throw new Error('Directus devolvió ' + r.statusCode + ' al leer las citas pendientes: ' + JSON.stringify(r.body).slice(0, 300));\n}\nconst filas = (r.body && r.body.data) || [];\nif (!filas.length) return [];\nconst citas = filas.map((a) => {\n  const rec = Array.isArray(a.recursos) ? a.recursos : [];\n  const prim = rec.find((x) => x.role === 'primary') || rec[0] || null;\n  const res = (prim && prim.resource_id) || null;\n  const emp = (res && res.employee_id) || null;\n  const grupo = !!(res && Number(res.capacity) > 1);\n  const inicio = a.start_at ? DateTime.fromISO(a.start_at, { zone: 'utc' }).toISO() : '';\n  const servicio = (a.service_id && a.service_id.id) || '';\n  return {\n    id: a.id, updated_at: a.updated_at, status: a.status, start_at: a.start_at, end_at: a.end_at,\n    notes: a.notes, servicio: (a.service_id && a.service_id.name) || a.title || 'Cita', servicio_id: servicio,\n    contacto: a.contact_id || null, recurso_id: res ? res.id : null, grupo,\n    empleado_id: (emp && String(emp.status || '').toLowerCase() === 'active') ? emp.id : null,\n    clave: 'google:' + (grupo ? `grupo:${res.id}|${inicio}|${servicio}` : a.id),\n  };\n});\nconst grupos = [];\nconst vistos = new Set();\nfor (const c of citas) {\n  if (c.grupo && !vistos.has(c.clave)) { vistos.add(c.clave); grupos.push({ recurso_id: c.recurso_id, start_at: c.start_at, servicio_id: c.servicio_id }); }\n}\nreturn [{ json: { citas, claves: [...new Set(citas.map((c) => c.clave))], grupos } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        600,
+        0
+      ],
+      "id": "aegoraGoogleCitas-04",
+      "name": "Code · Claves"
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Config (editar por tenant)').first().json.directus_base_url }}/items/calendar_sync",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "fullResponse": true
+            }
+          }
+        },
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "specifyQuery": "json",
+        "jsonQuery": "={{ JSON.stringify({ filter: JSON.stringify({ clave: { _in: $json.claves } }), fields: 'id,clave,buzon,external_event_id,estado,date_updated', limit: -1 }) }}"
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        800,
+        0
+      ],
+      "id": "aegoraGoogleCitas-05",
+      "name": "HTTP · Filas de sincronización",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "__CRED_DIRECTUS__",
+          "name": "Directus"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Config (editar por tenant)').first().json.directus_base_url }}/items/appointments",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "fullResponse": true
+            }
+          }
+        },
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "specifyQuery": "json",
+        "jsonQuery": "={{ JSON.stringify({ filter: JSON.stringify(($('Code · Claves').first().json.grupos.length) ? { _or: $('Code · Claves').first().json.grupos.map(g => ({ _and: [{ start_at: { _eq: g.start_at } }, { service_id: { _eq: g.servicio_id } }, { status: { _nin: ['cancelled'] } }] })) } : { id: { _null: true } }), fields: 'id,start_at,service_id,contact_id.first_name,contact_id.last_name,contact_id.company,recursos.resource_id,recursos.role', limit: -1 }) }}"
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1000,
+        0
+      ],
+      "id": "aegoraGoogleCitas-06",
+      "name": "HTTP · Asistentes de clases",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "__CRED_DIRECTUS__",
+          "name": "Directus"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Config (editar por tenant)').first().json.directus_base_url }}/items/conexiones_google",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "fullResponse": true
+            }
+          }
+        },
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "specifyQuery": "json",
+        "jsonQuery": "={{ JSON.stringify({ filter: JSON.stringify({ _and: [{ estado: { _eq: 'conectada' } }, { calendario_id: { _nnull: true } }, { refresh_token: { _nnull: true } }] }), fields: 'id,employee_id,calendario_id,refresh_token', limit: -1 }) }}"
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1200,
+        0
+      ],
+      "id": "aegoraGoogleCitas-07",
+      "name": "HTTP · Conexiones",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "__CRED_DIRECTUS__",
+          "name": "Directus"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "\n// Un token por cuenta conectada, pedido una vez por pasada. Si no hay ninguna, sale un\n// solo item vacío que va directo al plan: las citas pendientes se desmarcan igual (no hay\n// calendario al que llevarlas) y no se quedan bloqueando la cola.\nconst r = $json ?? {};\nif (!(r.statusCode >= 200 && r.statusCode < 300)) {\n  throw new Error('Directus devolvió ' + r.statusCode + ' al leer las conexiones: ' + JSON.stringify(r.body).slice(0, 300));\n}\nconst filas = (r.body && r.body.data) || [];\nif (!filas.length) return [{ json: { ninguna: true } }];\nreturn filas.map((f) => ({ json: { ninguna: false, ...f } }));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1400,
+        0
+      ],
+      "id": "aegoraGoogleCitas-08",
+      "name": "Code · Conexiones"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "c1",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "leftValue": "={{ !$json.ninguna }}",
+              "rightValue": ""
+            }
+          ]
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1600,
+        0
+      ],
+      "id": "aegoraGoogleCitas-09",
+      "name": "¿Hay conexiones?"
+    },
+    {
+      "parameters": {
+        "url": "https://oauth2.googleapis.com/token",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "fullResponse": true
+            }
+          }
+        },
+        "method": "POST",
+        "sendBody": true,
+        "contentType": "form-urlencoded",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "client_id",
+              "value": "={{ $('Config (editar por tenant)').first().json.google_client_id }}"
+            },
+            {
+              "name": "client_secret",
+              "value": "={{ $('Config (editar por tenant)').first().json.google_client_secret }}"
+            },
+            {
+              "name": "refresh_token",
+              "value": "={{ $json.refresh_token }}"
+            },
+            {
+              "name": "grant_type",
+              "value": "refresh_token"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1800,
+        -100
+      ],
+      "id": "aegoraGoogleCitas-10",
+      "name": "HTTP · Token"
+    },
+    {
+      "parameters": {
+        "jsCode": "\n// Para cada clave, qué hay que hacer en «Citas Aegora» para que diga lo mismo que Aegora.\n// Se recalcula desde cero en cada pasada: marcar de más no hace daño.\n//\n//   crear       tiene que haber evento y no lo hay\n//   actualizar  lo hay en el calendario que toca: se reescribe entero (PUT)\n//   mover       lo hay en el calendario de OTRO empleado (cambió quién atiende)\n//   borrar      lo hay y ya no debe (anulada, o el empleado desconectó Google)\n//   pausa       lo hay en una cuenta que ya no está conectada: no se puede tocar. Se deja\n//               como está; al reconectar, sus citas futuras vuelven a marcarse solas\n//   esperar     fallo reciente o token que no se pudo renovar: la cita sigue pendiente\n//   nada        ni lo hay ni debe haberlo\nconst leer = (nombre) => {\n  const r = $(nombre).first().json ?? {};\n  if (!(r.statusCode >= 200 && r.statusCode < 300)) {\n    throw new Error(nombre + ': Directus devolvió ' + r.statusCode + ' ' + JSON.stringify(r.body).slice(0, 300));\n  }\n  return (r.body && r.body.data) || [];\n};\nconst cfg = $('Config (editar por tenant)').first().json;\nconst { citas } = $('Code · Claves').first().json;\nconst filas = leer('HTTP · Filas de sincronización');\nconst asistentes = leer('HTTP · Asistentes de clases');\nconst filaDe = Object.fromEntries(filas.map((f) => [f.clave, f]));\n\n// Conexión de cada empleado y token de cada calendario (null = no se pudo renovar).\nconst conexiones = $('Code · Conexiones').all().map((i) => i.json).filter((c) => !c.ninguna);\nconst tokens = $('HTTP · Token').isExecuted ? $('HTTP · Token').all().map((i) => i.json) : [];\nconst conDe = {};\nconst tokenDe = {};\nconexiones.forEach((c, i) => {\n  conDe[c.employee_id] = c;\n  const t = tokens[i] || {};\n  tokenDe[c.calendario_id] = (t.statusCode === 200 && t.body && t.body.access_token) ? t.body.access_token : null;\n});\nconst conectado = (cal) => Object.prototype.hasOwnProperty.call(tokenDe, cal);\n\nconst ESPERA_TRAS_ERROR_MS = 15 * 60 * 1000;\nconst panel = cfg.webhook_public_url.replace('://lucia.', '://panel.');\nconst nombre = (ct) => [ct && ct.first_name, ct && ct.last_name].filter(Boolean).join(' ') || (ct && ct.company) || 'Cliente';\n// Sin teléfono del cliente, a propósito: el calendario está en el móvil del empleado, que\n// suele ser el personal, y un toque sobre el número llama desde su línea (misma decisión\n// que con los avisos por WhatsApp). Para llamar, el enlace al panel.\nconst PIE = 'Reservada con Aegora. Para cambiarla o anularla, hazlo en el panel: lo que se cambie aquí no llega al cliente.';\n// Id del evento elegido por nosotros (Google admite a-v y 0-9): si la creación se repite\n// tras un fallo al guardar, Google contesta 409 en vez de crear otro evento.\nconst idEvento = (clave) => Buffer.from(clave, 'utf8').toString('hex').slice(0, 1000);\n\nconst evento = (c, clave, apuntados) => {\n  let summary, lineas;\n  if (apuntados) {\n    const n = apuntados.length;\n    summary = `${c.servicio} · ${n} ${n === 1 ? 'apuntado' : 'apuntados'}`;\n    lineas = ['Apuntados:', ...apuntados.map((a) => {\n      const ct = a.contact_id || {};\n      return `- ${nombre(ct)}${ct.company ? ' (' + ct.company + ')' : ''}`;\n    })];\n  } else {\n    const ct = c.contacto || {};\n    summary = `${c.servicio} · ${nombre(ct)}`;\n    lineas = [`Cliente: ${nombre(ct)}`];\n    if (ct.company) lineas.push(`Empresa: ${ct.company}`);\n    if (c.notes) lineas.push('', String(c.notes));\n    lineas.push('', `En el panel: ${panel}/admin/content/appointments/${c.id}`);\n  }\n  return {\n    id: idEvento(clave),\n    status: 'confirmed',\n    summary,\n    description: [...lineas, '', PIE].join('\\n'),\n    start: { dateTime: DateTime.fromISO(c.start_at, { zone: 'utc' }).toISO(), timeZone: 'Europe/Madrid' },\n    end: { dateTime: DateTime.fromISO(c.end_at, { zone: 'utc' }).toISO(), timeZone: 'Europe/Madrid' },\n    transparency: 'opaque',\n    reminders: { useDefault: false, overrides: [{ method: 'popup', minutes: 15 }] },\n    extendedProperties: { private: { aegora_clave: clave } },\n  };\n};\n\nconst ops = new Map();\nfor (const c of citas) {\n  if (!ops.has(c.clave)) ops.set(c.clave, { c, desmarcar: [] });\n  ops.get(c.clave).desmarcar.push({ id: c.id, updated_at: c.updated_at });\n}\n\nconst salida = [];\nfor (const [clave, { c, desmarcar }] of ops) {\n  const fila = filaDe[clave] || null;\n  const con = c.empleado_id ? conDe[c.empleado_id] : null;\n  const destino = con ? con.calendario_id : null;\n  let quiere = null;\n  if (destino) {\n    if (c.grupo) {\n      const apuntados = asistentes.filter((a) => a.start_at === c.start_at && a.service_id === c.servicio_id\n        && (a.recursos || []).some((x) => x.resource_id === c.recurso_id && x.role === 'primary'));\n      if (apuntados.length) quiere = evento(c, clave, apuntados);\n    } else if (c.status !== 'cancelled') {\n      quiere = evento(c, clave, null);\n    }\n  }\n  const tiene = !!(fila && fila.external_event_id);\n  const origen = tiene ? fila.buzon : null;\n  let op;\n  if (fila && fila.estado === 'error' && fila.date_updated\n      && Date.now() - DateTime.fromISO(fila.date_updated).toMillis() < ESPERA_TRAS_ERROR_MS) op = 'esperar';\n  else if (destino && !tokenDe[destino]) op = 'esperar';\n  else if (tiene && conectado(origen) && !tokenDe[origen]) op = 'esperar';\n  else if (quiere && !tiene) op = 'crear';\n  else if (quiere && origen === destino) op = 'actualizar';\n  else if (quiere) op = conectado(origen) ? 'mover' : 'crear';\n  else if (tiene) op = conectado(origen) ? 'borrar' : 'pausa';\n  else op = 'nada';\n\n  salida.push({ json: {\n    op, clave, desmarcar,\n    calendario: destino,\n    calendario_anterior: origen,\n    token: destino ? tokenDe[destino] : null,\n    token_anterior: origen ? (tokenDe[origen] || null) : null,\n    event_id: tiene ? fila.external_event_id : null,\n    fila_id: fila ? fila.id : null,\n    evento: quiere,\n  } });\n}\nreturn salida;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2000,
+        0
+      ],
+      "id": "aegoraGoogleCitas-11",
+      "name": "Code · Plan"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.op }}",
+                    "rightValue": "crear",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "crear"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.op }}",
+                    "rightValue": "actualizar",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "actualizar"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.op }}",
+                    "rightValue": "borrar",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "borrar"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.op }}",
+                    "rightValue": "mover",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "mover"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra",
+          "renameFallbackOutput": "resto"
+        }
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        2200,
+        0
+      ],
+      "id": "aegoraGoogleCitas-12",
+      "name": "Switch · Operación"
+    },
+    {
+      "parameters": {
+        "url": "=https://www.googleapis.com/calendar/v3/calendars/{{ encodeURIComponent($json.calendario) }}/events",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "fullResponse": true
+            }
+          }
+        },
+        "method": "POST",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $json.token }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.evento) }}"
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        2500,
+        -300
+      ],
+      "id": "aegoraGoogleCitas-13",
+      "name": "Google · Crear evento"
+    },
+    {
+      "parameters": {
+        "url": "=https://www.googleapis.com/calendar/v3/calendars/{{ encodeURIComponent($json.calendario) }}/events/{{ encodeURIComponent($json.event_id) }}",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "fullResponse": true
+            }
+          }
+        },
+        "method": "PUT",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $json.token }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.evento) }}"
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        2500,
+        -150
+      ],
+      "id": "aegoraGoogleCitas-14",
+      "name": "Google · Actualizar evento"
+    },
+    {
+      "parameters": {
+        "url": "=https://www.googleapis.com/calendar/v3/calendars/{{ encodeURIComponent($json.calendario_anterior) }}/events/{{ encodeURIComponent($json.event_id) }}",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "fullResponse": true
+            }
+          }
+        },
+        "method": "DELETE",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $json.token_anterior }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        2500,
+        0
+      ],
+      "id": "aegoraGoogleCitas-15",
+      "name": "Google · Borrar evento"
+    },
+    {
+      "parameters": {
+        "url": "=https://www.googleapis.com/calendar/v3/calendars/{{ encodeURIComponent($json.calendario_anterior) }}/events/{{ encodeURIComponent($json.event_id) }}",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "fullResponse": true
+            }
+          }
+        },
+        "method": "DELETE",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $json.token_anterior }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        2500,
+        150
+      ],
+      "id": "aegoraGoogleCitas-16",
+      "name": "Google · Borrar del calendario anterior"
+    },
+    {
+      "parameters": {
+        "url": "=https://www.googleapis.com/calendar/v3/calendars/{{ encodeURIComponent($('Code · Plan').item.json.calendario) }}/events",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "fullResponse": true
+            }
+          }
+        },
+        "method": "POST",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $('Code · Plan').item.json.token }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($('Code · Plan').item.json.evento) }}"
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        2750,
+        150
+      ],
+      "id": "aegoraGoogleCitas-17",
+      "name": "Google · Crear en el calendario nuevo"
+    },
+    {
+      "parameters": {
+        "jsCode": "\n// Lo que respondió Google, convertido en lo que hay que guardar en `calendar_sync`. La\n// operación se lee del Plan por emparejamiento (`.item`): $json aquí es la respuesta de\n// Google, o el propio plan si no hubo nada que pedirle.\nconst op = $('Code · Plan').item.json;\nconst r = $json ?? {};\nconst code = r.statusCode || 0;\nconst bien = code >= 200 && code < 300;\nconst motivo = () => {\n  const b = r.body;\n  const e = b && b.error;\n  return (`HTTP ${code} · ` + (e ? (e.message || JSON.stringify(e)) : JSON.stringify(b || {}))).slice(0, 900);\n};\nconst idDe = () => (op.evento && op.evento.id) || null;\n\nlet ok = true;\nlet fila = null;\nswitch (op.op) {\n  case 'crear':\n  case 'mover':\n    if (bien && r.body && r.body.id) fila = { estado: 'sincronizada', external_event_id: r.body.id, buzon: op.calendario, error: null };\n    else if (code === 409) {\n      // Ya existe un evento con ese id: una creación repetida, o una cita anulada que\n      // vuelve. Se apunta y la siguiente pasada lo reescribe (PUT lo restaura).\n      ok = false;\n      fila = { estado: 'sin_evento', external_event_id: idDe(), buzon: op.calendario, error: 'El evento ya existía; se reescribe en la siguiente pasada.' };\n    } else {\n      ok = false;\n      fila = { estado: 'error', error: motivo(), buzon: op.calendario, external_event_id: op.op === 'mover' ? null : (op.event_id || null) };\n    }\n    break;\n  case 'actualizar':\n    if (bien) fila = { estado: 'sincronizada', external_event_id: op.event_id, buzon: op.calendario, error: null };\n    else if (code === 404) {\n      // Alguien lo borró a mano (o borró el calendario). Se olvida y se vuelve a crear.\n      ok = false;\n      fila = { estado: 'sin_evento', external_event_id: null, error: 'El evento ya no estaba en Google; se vuelve a crear.' };\n    } else { ok = false; fila = { estado: 'error', error: motivo() }; }\n    break;\n  case 'borrar':\n    // 404 y 410 también son éxito: el evento ya no está, que es lo que se quería.\n    if (bien || code === 404 || code === 410) fila = { estado: 'sin_evento', external_event_id: null, error: null };\n    else { ok = false; fila = { estado: 'error', error: motivo() }; }\n    break;\n  case 'esperar':\n    ok = false;\n    break;\n  default:\n    // nada / pausa: no hay que tocar nada y la cita se desmarca.\n    fila = null;\n}\nconst guardar = !!fila;\nreturn { json: { ...op, token: null, token_anterior: null, _ok: ok, _guardar: guardar, _fila_id: op.fila_id || null,\n  _fila: guardar ? (op.fila_id ? fila : { clave: op.clave, proveedor: 'google', ...fila }) : null } };"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3000,
+        0
+      ],
+      "id": "aegoraGoogleCitas-18",
+      "name": "Code · Resultado"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "c1",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "leftValue": "={{ $json._guardar }}",
+              "rightValue": ""
+            }
+          ]
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        3200,
+        0
+      ],
+      "id": "aegoraGoogleCitas-19",
+      "name": "¿Guardar fila?"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "c1",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "leftValue": "={{ !$json._fila_id }}",
+              "rightValue": ""
+            }
+          ]
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        3400,
+        -100
+      ],
+      "id": "aegoraGoogleCitas-20",
+      "name": "¿Fila nueva?"
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Config (editar por tenant)').first().json.directus_base_url }}/items/calendar_sync",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "fullResponse": true
+            }
+          }
+        },
+        "method": "POST",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json._fila) }}"
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        3600,
+        -200
+      ],
+      "id": "aegoraGoogleCitas-21",
+      "name": "HTTP · Crear fila",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "__CRED_DIRECTUS__",
+          "name": "Directus"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Config (editar por tenant)').first().json.directus_base_url }}/items/calendar_sync/{{ $json._fila_id }}",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "fullResponse": true
+            }
+          }
+        },
+        "method": "PATCH",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json._fila) }}"
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        3600,
+        0
+      ],
+      "id": "aegoraGoogleCitas-22",
+      "name": "HTTP · Actualizar fila",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "__CRED_DIRECTUS__",
+          "name": "Directus"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "\n// Las citas que ya están como deben quedan desmarcadas; las que fallaron siguen marcadas.\n// Solo si la cita no ha cambiado desde que se leyó (mismo `updated_at`): un cambio hecho\n// mientras se hablaba con Google no se pierde. Y si guardar la fila falló, tampoco: la\n// próxima pasada crearía otro evento.\nconst base = $('Config (editar por tenant)').first().json.directus_base_url;\nconst salida = [];\n$input.all().forEach((it, i) => {\n  const r = $('Code · Resultado').itemMatching(i).json;\n  const code = it.json && it.json.statusCode;\n  const guardada = code === undefined || (code >= 200 && code < 300);\n  if (!r._ok || !guardada) return;\n  for (const d of r.desmarcar) salida.push({ json: { ...d, directus_base_url: base } });\n});\nreturn salida;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3800,
+        0
+      ],
+      "id": "aegoraGoogleCitas-23",
+      "name": "Code · Desmarcar"
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.directus_base_url }}/items/appointments",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "fullResponse": true
+            }
+          }
+        },
+        "method": "PATCH",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ query: { filter: { _and: [ { id: { _eq: $json.id } }, { updated_at: { _eq: $json.updated_at } } ] } }, data: { calendario_pendiente: false } }) }}"
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        4000,
+        0
+      ],
+      "id": "aegoraGoogleCitas-24",
+      "name": "HTTP · Desmarcar cita",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "__CRED_DIRECTUS__",
+          "name": "Directus"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Cada minuto": {
+      "main": [
+        [
+          {
+            "node": "Config (editar por tenant)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config (editar por tenant)": {
+      "main": [
+        [
+          {
+            "node": "HTTP · Citas pendientes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP · Citas pendientes": {
+      "main": [
+        [
+          {
+            "node": "Code · Claves",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code · Claves": {
+      "main": [
+        [
+          {
+            "node": "HTTP · Filas de sincronización",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP · Filas de sincronización": {
+      "main": [
+        [
+          {
+            "node": "HTTP · Asistentes de clases",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP · Asistentes de clases": {
+      "main": [
+        [
+          {
+            "node": "HTTP · Conexiones",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP · Conexiones": {
+      "main": [
+        [
+          {
+            "node": "Code · Conexiones",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code · Conexiones": {
+      "main": [
+        [
+          {
+            "node": "¿Hay conexiones?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Hay conexiones?": {
+      "main": [
+        [
+          {
+            "node": "HTTP · Token",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Code · Plan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP · Token": {
+      "main": [
+        [
+          {
+            "node": "Code · Plan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code · Plan": {
+      "main": [
+        [
+          {
+            "node": "Switch · Operación",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch · Operación": {
+      "main": [
+        [
+          {
+            "node": "Google · Crear evento",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Google · Actualizar evento",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Google · Borrar evento",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Google · Borrar del calendario anterior",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Code · Resultado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google · Borrar del calendario anterior": {
+      "main": [
+        [
+          {
+            "node": "Google · Crear en el calendario nuevo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google · Crear evento": {
+      "main": [
+        [
+          {
+            "node": "Code · Resultado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google · Actualizar evento": {
+      "main": [
+        [
+          {
+            "node": "Code · Resultado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google · Borrar evento": {
+      "main": [
+        [
+          {
+            "node": "Code · Resultado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google · Crear en el calendario nuevo": {
+      "main": [
+        [
+          {
+            "node": "Code · Resultado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code · Resultado": {
+      "main": [
+        [
+          {
+            "node": "¿Guardar fila?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Guardar fila?": {
+      "main": [
+        [
+          {
+            "node": "¿Fila nueva?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Code · Desmarcar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Fila nueva?": {
+      "main": [
+        [
+          {
+            "node": "HTTP · Crear fila",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "HTTP · Actualizar fila",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP · Crear fila": {
+      "main": [
+        [
+          {
+            "node": "Code · Desmarcar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP · Actualizar fila": {
+      "main": [
+        [
+          {
+            "node": "Code · Desmarcar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code · Desmarcar": {
+      "main": [
+        [
+          {
+            "node": "HTTP · Desmarcar cita",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "all",
+    "timezone": "Europe/Madrid"
+  }
+}

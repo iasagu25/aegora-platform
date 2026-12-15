@@ -213,6 +213,11 @@ const orden = {
   // Solo la ve el administrador (el gestor no tiene permiso): es donde se mira por qué
   // una cita no ha llegado a un calendario de Outlook.
   calendar_sync: 18,
+  // Solo las ve el administrador. Conexiones: aquí se da de alta el calendario de
+  // Google de un empleado y se copia el enlace para que lo conecte. Bloqueos: lo que
+  // se ha leído de esos calendarios, para mirar por qué no se ofrece un hueco.
+  conexiones_google: 19,
+  bloqueos_externos: 20,
 };
 
 // Cómo se nombra un registro cuando se le referencia desde otro sitio. Sin esto
