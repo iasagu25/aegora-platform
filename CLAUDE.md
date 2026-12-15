@@ -1984,6 +1984,13 @@ conectó), y **no** `calendar.events`: la app no puede leer ni tocar sus otros e
   WhatsApp). Y dice que cambiarlo ahí no avisa al cliente: es solo de ida.
 - El id del evento lo ponemos nosotros (la clave en hex): una creación repetida da 409 en vez
   de un duplicado, y una cita anulada que vuelve se restaura con el PUT.
+- **Una clase en grupo es UN evento cuya clave lleva la hora** (`google:grupo:<recurso>|<inicio>|<servicio>`),
+  así que quien se cambia de hora pasa a OTRA clave. Hasta el 15/dic/2026 el evento de la
+  clase de antes se quedaba en el calendario (probado en `dev`: mover una cita dejaba el
+  evento viejo y creaba otro). Ahora `calendar_sync.citas` guarda qué citas lleva cada evento,
+  y `Code · Eventos de antes` recalcula los que nombran una cita pendiente: se rehacen con
+  quien quede o se borran. Las filas escritas antes de eso no tienen `citas`: su evento viejo
+  se borra a mano en «Citas Aegora».
 - El gestor no ve ninguna de las dos colecciones (sin permiso: `conexiones_google` guarda el
   permiso de Google). n8n tiene `delete` sobre `bloqueos_externos`, nada más.
 - **Verificación de Google pendiente**: con estos permisos (sensibles) la app pide

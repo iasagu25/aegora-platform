@@ -9034,7 +9034,7 @@ fields:
       group: null
       hidden: false
       interface: input-multiline
-      note: 'Lo que respondió Microsoft la última vez que falló. Se reintenta en cada pasada.'
+      note: 'Lo que respondió el calendario (Google o Microsoft) la última vez que falló. Se reintenta pasado un rato.'
       options: null
       readonly: true
       required: false
@@ -9047,6 +9047,46 @@ fields:
       width: full
     schema:
       name: error
+      table: calendar_sync
+      data_type: text
+      default_value: null
+      max_length: null
+      numeric_precision: null
+      numeric_scale: null
+      is_nullable: true
+      is_unique: false
+      is_indexed: false
+      is_primary_key: false
+      is_generated: false
+      generation_expression: null
+      has_auto_increment: false
+      foreign_key_table: null
+      foreign_key_column: null
+  - collection: calendar_sync
+    field: citas
+    type: text
+    meta:
+      collection: calendar_sync
+      conditions: null
+      display: null
+      display_options: null
+      field: citas
+      group: null
+      hidden: true
+      interface: input-multiline
+      note: 'Las citas que hay en el evento: una, o los apuntados de una clase. Sirve para rehacer la clase de antes cuando alguien cambia de hora.'
+      options: null
+      readonly: true
+      required: false
+      searchable: true
+      sort: 8
+      special: null
+      translations: null
+      validation: null
+      validation_message: null
+      width: full
+    schema:
+      name: citas
       table: calendar_sync
       data_type: text
       default_value: null

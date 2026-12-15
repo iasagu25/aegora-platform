@@ -713,6 +713,7 @@ const fieldTranslations = {
     external_event_id: 'ID del evento',
     estado: 'Estado',
     error: 'Último error',
+    citas: 'Citas del evento',
     date_updated: 'Última sincronización',
   },
 

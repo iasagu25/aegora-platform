@@ -105,7 +105,7 @@
     },
     {
       "parameters": {
-        "jsCode": "\n// Las citas que han cambiado (`calendario_pendiente`, lo pone un trigger de la base de\n// datos: cubre Booking API, panel y SQL). Para cada una: quién la atiende (`primary`) y\n// con qué clave se la reconoce en `calendar_sync`.\n// - La clave lleva `google:` delante: la tabla la comparte con la sincronización de\n//   Outlook (aparcada), y una misma cita puede estar en las dos.\n// - En una clase en grupo (capacidad > 1) la clave es la de la CLASE: un evento con la\n//   lista de apuntados, no diez eventos encima unos de otros.\n// Un fallo de Directus para el workflow a la vista: seguir con una lista vacía borraría\n// eventos que sí existen.\nconst r = $json ?? {};\nif (!(r.statusCode >= 200 && r.statusCode < 300)) {\n  throw new Error('Directus devolvió ' + r.statusCode + ' al leer las citas pendientes: ' + JSON.stringify(r.body).slice(0, 300));\n}\nconst filas = (r.body && r.body.data) || [];\nif (!filas.length) return [];\nconst citas = filas.map((a) => {\n  const rec = Array.isArray(a.recursos) ? a.recursos : [];\n  const prim = rec.find((x) => x.role === 'primary') || rec[0] || null;\n  const res = (prim && prim.resource_id) || null;\n  const emp = (res && res.employee_id) || null;\n  const grupo = !!(res && Number(res.capacity) > 1);\n  const inicio = a.start_at ? DateTime.fromISO(a.start_at, { zone: 'utc' }).toISO() : '';\n  const servicio = (a.service_id && a.service_id.id) || '';\n  return {\n    id: a.id, updated_at: a.updated_at, status: a.status, start_at: a.start_at, end_at: a.end_at,\n    notes: a.notes, servicio: (a.service_id && a.service_id.name) || a.title || 'Cita', servicio_id: servicio,\n    contacto: a.contact_id || null, recurso_id: res ? res.id : null, grupo,\n    empleado_id: (emp && String(emp.status || '').toLowerCase() === 'active') ? emp.id : null,\n    clave: 'google:' + (grupo ? `grupo:${res.id}|${inicio}|${servicio}` : a.id),\n  };\n});\nconst grupos = [];\nconst vistos = new Set();\nfor (const c of citas) {\n  if (c.grupo && !vistos.has(c.clave)) { vistos.add(c.clave); grupos.push({ recurso_id: c.recurso_id, start_at: c.start_at, servicio_id: c.servicio_id }); }\n}\nreturn [{ json: { citas, claves: [...new Set(citas.map((c) => c.clave))], grupos } }];"
+        "jsCode": "\n// Las citas que han cambiado (`calendario_pendiente`, lo pone un trigger de la base de\n// datos: cubre Booking API, panel y SQL). Para cada una: quién la atiende (`primary`) y\n// con qué clave se la reconoce en `calendar_sync`.\n// - La clave lleva `google:` delante: la tabla la comparte con la sincronización de\n//   Outlook (aparcada), y una misma cita puede estar en las dos.\n// - En una clase en grupo (capacidad > 1) la clave es la de la CLASE: un evento con la\n//   lista de apuntados, no diez eventos encima unos de otros.\n// Un fallo de Directus para el workflow a la vista: seguir con una lista vacía borraría\n// eventos que sí existen.\nconst r = $json ?? {};\nif (!(r.statusCode >= 200 && r.statusCode < 300)) {\n  throw new Error('Directus devolvió ' + r.statusCode + ' al leer las citas pendientes: ' + JSON.stringify(r.body).slice(0, 300));\n}\nconst filas = (r.body && r.body.data) || [];\nif (!filas.length) return [];\nconst citas = filas.map((a) => {\n  const rec = Array.isArray(a.recursos) ? a.recursos : [];\n  const prim = rec.find((x) => x.role === 'primary') || rec[0] || null;\n  const res = (prim && prim.resource_id) || null;\n  const emp = (res && res.employee_id) || null;\n  const grupo = !!(res && Number(res.capacity) > 1);\n  const inicio = a.start_at ? DateTime.fromISO(a.start_at, { zone: 'utc' }).toISO() : '';\n  const servicio = (a.service_id && a.service_id.id) || '';\n  return {\n    id: a.id, updated_at: a.updated_at, status: a.status, start_at: a.start_at, end_at: a.end_at,\n    notes: a.notes, servicio: (a.service_id && a.service_id.name) || a.title || 'Cita', servicio_id: servicio,\n    contacto: a.contact_id || null, recurso_id: res ? res.id : null, grupo,\n    empleado_id: (emp && String(emp.status || '').toLowerCase() === 'active') ? emp.id : null,\n    clave: 'google:' + (grupo ? `grupo:${res.id}|${inicio}|${servicio}` : a.id),\n  };\n});\nconst grupos = [];\nconst vistos = new Set();\nfor (const c of citas) {\n  if (c.grupo && !vistos.has(c.clave)) { vistos.add(c.clave); grupos.push({ recurso_id: c.recurso_id, start_at: c.start_at, servicio_id: c.servicio_id }); }\n}\nreturn [{ json: { citas, ids: citas.map((c) => c.id), claves: [...new Set(citas.map((c) => c.clave))], grupos } }];"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -131,7 +131,7 @@
         "genericAuthType": "httpHeaderAuth",
         "sendQuery": true,
         "specifyQuery": "json",
-        "jsonQuery": "={{ JSON.stringify({ filter: JSON.stringify({ clave: { _in: $json.claves } }), fields: 'id,clave,buzon,external_event_id,estado,date_updated', limit: -1 }) }}"
+        "jsonQuery": "={{ JSON.stringify({ filter: JSON.stringify({ _or: [{ clave: { _in: $json.claves } }, ...$json.ids.map(id => ({ citas: { _contains: id } }))] }), fields: 'id,clave,buzon,external_event_id,estado,date_updated,citas', limit: -1 }) }}"
       },
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.4,
@@ -150,6 +150,19 @@
     },
     {
       "parameters": {
+        "jsCode": "\n// Un evento puede quedarse atrás. En una clase en grupo la clave es la de la CLASE (recurso,\n// hora y servicio), así que quien se cambia de hora deja de estar en esa clave y pasa a\n// otra: sin esto, el evento de la clase de antes se quedaba en el calendario con su nombre\n// (y si era el único apuntado, entero). Lo mismo si una cita pasa de individual a clase o\n// al revés. `calendar_sync.citas` dice qué citas tenía cada evento la última vez que se\n// escribió: las filas que contienen una cita pendiente y no son su clave de ahora se\n// recalculan también.\nconst r = $json ?? {};\nif (!(r.statusCode >= 200 && r.statusCode < 300)) {\n  throw new Error('Directus devolvió ' + r.statusCode + ' al leer calendar_sync: ' + JSON.stringify(r.body).slice(0, 300));\n}\nconst filas = (r.body && r.body.data) || [];\nconst { claves, grupos, ids } = $('Code · Claves').first().json;\nconst ahora = new Set(claves);\nconst pendientes = new Set(ids);\nconst extras = [];\nconst todos = [...grupos];\nfor (const f of filas) {\n  if (ahora.has(f.clave) || !f.external_event_id) continue;\n  const suyas = String(f.citas || '').split(',').filter((id) => pendientes.has(id));\n  if (!suyas.length) continue;\n  const e = { clave: f.clave, relacionadas: suyas };\n  if (f.clave.startsWith('google:grupo:')) {\n    const [recurso_id, start_at, servicio_id] = f.clave.slice('google:grupo:'.length).split('|');\n    Object.assign(e, { grupo: true, recurso_id, start_at, servicio_id });\n    todos.push({ recurso_id, start_at, servicio_id });\n  }\n  extras.push(e);\n}\nreturn [{ json: { extras, grupos: todos } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        900,
+        0
+      ],
+      "id": "aegoraGoogleCitas-06",
+      "name": "Code · Eventos de antes"
+    },
+    {
+      "parameters": {
         "url": "={{ $('Config (editar por tenant)').first().json.directus_base_url }}/items/appointments",
         "options": {
           "response": {
@@ -163,7 +176,7 @@
         "genericAuthType": "httpHeaderAuth",
         "sendQuery": true,
         "specifyQuery": "json",
-        "jsonQuery": "={{ JSON.stringify({ filter: JSON.stringify(($('Code · Claves').first().json.grupos.length) ? { _or: $('Code · Claves').first().json.grupos.map(g => ({ _and: [{ start_at: { _eq: g.start_at } }, { service_id: { _eq: g.servicio_id } }, { status: { _nin: ['cancelled'] } }] })) } : { id: { _null: true } }), fields: 'id,start_at,service_id,contact_id.first_name,contact_id.last_name,contact_id.company,recursos.resource_id,recursos.role', limit: -1 }) }}"
+        "jsonQuery": "={{ JSON.stringify({ filter: JSON.stringify(($json.grupos.length) ? { _or: $json.grupos.map(g => ({ _and: [{ start_at: { _eq: g.start_at } }, { service_id: { _eq: g.servicio_id } }, { status: { _nin: ['cancelled'] } }] })) } : { id: { _null: true } }), fields: 'id,start_at,end_at,service_id.id,service_id.name,contact_id.first_name,contact_id.last_name,contact_id.company,recursos.resource_id,recursos.role', limit: -1 }) }}"
       },
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.4,
@@ -171,7 +184,7 @@
         1000,
         0
       ],
-      "id": "aegoraGoogleCitas-06",
+      "id": "aegoraGoogleCitas-07",
       "name": "HTTP · Asistentes de clases",
       "credentials": {
         "httpHeaderAuth": {
@@ -203,7 +216,7 @@
         1200,
         0
       ],
-      "id": "aegoraGoogleCitas-07",
+      "id": "aegoraGoogleCitas-08",
       "name": "HTTP · Conexiones",
       "credentials": {
         "httpHeaderAuth": {
@@ -222,7 +235,7 @@
         1400,
         0
       ],
-      "id": "aegoraGoogleCitas-08",
+      "id": "aegoraGoogleCitas-09",
       "name": "Code · Conexiones"
     },
     {
@@ -257,7 +270,7 @@
         1600,
         0
       ],
-      "id": "aegoraGoogleCitas-09",
+      "id": "aegoraGoogleCitas-10",
       "name": "¿Hay conexiones?"
     },
     {
@@ -301,12 +314,12 @@
         1800,
         -100
       ],
-      "id": "aegoraGoogleCitas-10",
+      "id": "aegoraGoogleCitas-11",
       "name": "HTTP · Token"
     },
     {
       "parameters": {
-        "jsCode": "\n// Para cada clave, qué hay que hacer en «Citas Aegora» para que diga lo mismo que Aegora.\n// Se recalcula desde cero en cada pasada: marcar de más no hace daño.\n//\n//   crear       tiene que haber evento y no lo hay\n//   actualizar  lo hay en el calendario que toca: se reescribe entero (PUT)\n//   mover       lo hay en el calendario de OTRO empleado (cambió quién atiende)\n//   borrar      lo hay y ya no debe (anulada, o el empleado desconectó Google)\n//   pausa       lo hay en una cuenta que ya no está conectada: no se puede tocar. Se deja\n//               como está; al reconectar, sus citas futuras vuelven a marcarse solas\n//   esperar     fallo reciente o token que no se pudo renovar: la cita sigue pendiente\n//   nada        ni lo hay ni debe haberlo\nconst leer = (nombre) => {\n  const r = $(nombre).first().json ?? {};\n  if (!(r.statusCode >= 200 && r.statusCode < 300)) {\n    throw new Error(nombre + ': Directus devolvió ' + r.statusCode + ' ' + JSON.stringify(r.body).slice(0, 300));\n  }\n  return (r.body && r.body.data) || [];\n};\nconst cfg = $('Config (editar por tenant)').first().json;\nconst { citas } = $('Code · Claves').first().json;\nconst filas = leer('HTTP · Filas de sincronización');\nconst asistentes = leer('HTTP · Asistentes de clases');\nconst filaDe = Object.fromEntries(filas.map((f) => [f.clave, f]));\n\n// Conexión de cada empleado y token de cada calendario (null = no se pudo renovar).\nconst conexiones = $('Code · Conexiones').all().map((i) => i.json).filter((c) => !c.ninguna);\nconst tokens = $('HTTP · Token').isExecuted ? $('HTTP · Token').all().map((i) => i.json) : [];\nconst conDe = {};\nconst tokenDe = {};\nconexiones.forEach((c, i) => {\n  conDe[c.employee_id] = c;\n  const t = tokens[i] || {};\n  tokenDe[c.calendario_id] = (t.statusCode === 200 && t.body && t.body.access_token) ? t.body.access_token : null;\n});\nconst conectado = (cal) => Object.prototype.hasOwnProperty.call(tokenDe, cal);\n\nconst ESPERA_TRAS_ERROR_MS = 15 * 60 * 1000;\nconst panel = cfg.webhook_public_url.replace('://lucia.', '://panel.');\nconst nombre = (ct) => [ct && ct.first_name, ct && ct.last_name].filter(Boolean).join(' ') || (ct && ct.company) || 'Cliente';\n// Sin teléfono del cliente, a propósito: el calendario está en el móvil del empleado, que\n// suele ser el personal, y un toque sobre el número llama desde su línea (misma decisión\n// que con los avisos por WhatsApp). Para llamar, el enlace al panel.\nconst PIE = 'Reservada con Aegora. Para cambiarla o anularla, hazlo en el panel: lo que se cambie aquí no llega al cliente.';\n// Id del evento elegido por nosotros (Google admite a-v y 0-9): si la creación se repite\n// tras un fallo al guardar, Google contesta 409 en vez de crear otro evento.\nconst idEvento = (clave) => Buffer.from(clave, 'utf8').toString('hex').slice(0, 1000);\n\nconst evento = (c, clave, apuntados) => {\n  let summary, lineas;\n  if (apuntados) {\n    const n = apuntados.length;\n    summary = `${c.servicio} · ${n} ${n === 1 ? 'apuntado' : 'apuntados'}`;\n    lineas = ['Apuntados:', ...apuntados.map((a) => {\n      const ct = a.contact_id || {};\n      return `- ${nombre(ct)}${ct.company ? ' (' + ct.company + ')' : ''}`;\n    })];\n  } else {\n    const ct = c.contacto || {};\n    summary = `${c.servicio} · ${nombre(ct)}`;\n    lineas = [`Cliente: ${nombre(ct)}`];\n    if (ct.company) lineas.push(`Empresa: ${ct.company}`);\n    if (c.notes) lineas.push('', String(c.notes));\n    lineas.push('', `En el panel: ${panel}/admin/content/appointments/${c.id}`);\n  }\n  return {\n    id: idEvento(clave),\n    status: 'confirmed',\n    summary,\n    description: [...lineas, '', PIE].join('\\n'),\n    start: { dateTime: DateTime.fromISO(c.start_at, { zone: 'utc' }).toISO(), timeZone: 'Europe/Madrid' },\n    end: { dateTime: DateTime.fromISO(c.end_at, { zone: 'utc' }).toISO(), timeZone: 'Europe/Madrid' },\n    transparency: 'opaque',\n    reminders: { useDefault: false, overrides: [{ method: 'popup', minutes: 15 }] },\n    extendedProperties: { private: { aegora_clave: clave } },\n  };\n};\n\nconst ops = new Map();\nfor (const c of citas) {\n  if (!ops.has(c.clave)) ops.set(c.clave, { c, desmarcar: [] });\n  ops.get(c.clave).desmarcar.push({ id: c.id, updated_at: c.updated_at });\n}\n\nconst salida = [];\nfor (const [clave, { c, desmarcar }] of ops) {\n  const fila = filaDe[clave] || null;\n  const con = c.empleado_id ? conDe[c.empleado_id] : null;\n  const destino = con ? con.calendario_id : null;\n  let quiere = null;\n  if (destino) {\n    if (c.grupo) {\n      const apuntados = asistentes.filter((a) => a.start_at === c.start_at && a.service_id === c.servicio_id\n        && (a.recursos || []).some((x) => x.resource_id === c.recurso_id && x.role === 'primary'));\n      if (apuntados.length) quiere = evento(c, clave, apuntados);\n    } else if (c.status !== 'cancelled') {\n      quiere = evento(c, clave, null);\n    }\n  }\n  const tiene = !!(fila && fila.external_event_id);\n  const origen = tiene ? fila.buzon : null;\n  let op;\n  if (fila && fila.estado === 'error' && fila.date_updated\n      && Date.now() - DateTime.fromISO(fila.date_updated).toMillis() < ESPERA_TRAS_ERROR_MS) op = 'esperar';\n  else if (destino && !tokenDe[destino]) op = 'esperar';\n  else if (tiene && conectado(origen) && !tokenDe[origen]) op = 'esperar';\n  else if (quiere && !tiene) op = 'crear';\n  else if (quiere && origen === destino) op = 'actualizar';\n  else if (quiere) op = conectado(origen) ? 'mover' : 'crear';\n  else if (tiene) op = conectado(origen) ? 'borrar' : 'pausa';\n  else op = 'nada';\n\n  salida.push({ json: {\n    op, clave, desmarcar,\n    calendario: destino,\n    calendario_anterior: origen,\n    token: destino ? tokenDe[destino] : null,\n    token_anterior: origen ? (tokenDe[origen] || null) : null,\n    event_id: tiene ? fila.external_event_id : null,\n    fila_id: fila ? fila.id : null,\n    evento: quiere,\n  } });\n}\nreturn salida;"
+        "jsCode": "\n// Para cada clave, qué hay que hacer en «Citas Aegora» para que diga lo mismo que Aegora.\n// Se recalcula desde cero en cada pasada: marcar de más no hace daño.\n//\n//   crear       tiene que haber evento y no lo hay\n//   actualizar  lo hay en el calendario que toca: se reescribe entero (PUT)\n//   mover       lo hay en el calendario de OTRO empleado (cambió quién atiende)\n//   borrar      lo hay y ya no debe (anulada, o el empleado desconectó Google)\n//   pausa       lo hay en una cuenta que ya no está conectada: no se puede tocar. Se deja\n//               como está; al reconectar, sus citas futuras vuelven a marcarse solas\n//   esperar     fallo reciente o token que no se pudo renovar: la cita sigue pendiente\n//   nada        ni lo hay ni debe haberlo\nconst leer = (nombre) => {\n  const r = $(nombre).first().json ?? {};\n  if (!(r.statusCode >= 200 && r.statusCode < 300)) {\n    throw new Error(nombre + ': Directus devolvió ' + r.statusCode + ' ' + JSON.stringify(r.body).slice(0, 300));\n  }\n  return (r.body && r.body.data) || [];\n};\nconst cfg = $('Config (editar por tenant)').first().json;\nconst { citas } = $('Code · Claves').first().json;\nconst filas = leer('HTTP · Filas de sincronización');\nconst asistentes = leer('HTTP · Asistentes de clases');\nconst filaDe = Object.fromEntries(filas.map((f) => [f.clave, f]));\n\n// Conexión de cada empleado y token de cada calendario (null = no se pudo renovar).\nconst conexiones = $('Code · Conexiones').all().map((i) => i.json).filter((c) => !c.ninguna);\nconst tokens = $('HTTP · Token').isExecuted ? $('HTTP · Token').all().map((i) => i.json) : [];\nconst conDe = {};\nconst tokenDe = {};\nconexiones.forEach((c, i) => {\n  conDe[c.employee_id] = c;\n  const t = tokens[i] || {};\n  tokenDe[c.calendario_id] = (t.statusCode === 200 && t.body && t.body.access_token) ? t.body.access_token : null;\n});\nconst conectado = (cal) => Object.prototype.hasOwnProperty.call(tokenDe, cal);\n\nconst ESPERA_TRAS_ERROR_MS = 15 * 60 * 1000;\nconst panel = cfg.webhook_public_url.replace('://lucia.', '://panel.');\nconst nombre = (ct) => [ct && ct.first_name, ct && ct.last_name].filter(Boolean).join(' ') || (ct && ct.company) || 'Cliente';\n// Sin teléfono del cliente, a propósito: el calendario está en el móvil del empleado, que\n// suele ser el personal, y un toque sobre el número llama desde su línea (misma decisión\n// que con los avisos por WhatsApp). Para llamar, el enlace al panel.\nconst PIE = 'Reservada con Aegora. Para cambiarla o anularla, hazlo en el panel: lo que se cambie aquí no llega al cliente.';\n// Id del evento elegido por nosotros (Google admite a-v y 0-9): si la creación se repite\n// tras un fallo al guardar, Google contesta 409 en vez de crear otro evento.\nconst idEvento = (clave) => Buffer.from(clave, 'utf8').toString('hex').slice(0, 1000);\n\nconst enlace = (id) => `${panel}/admin/content/appointments/${id}`;\nconst ms = (iso) => (iso ? DateTime.fromISO(iso, { zone: 'utc' }).toMillis() : NaN);\nconst servicioDe = (a) => (a.service_id && typeof a.service_id === 'object') ? a.service_id.id : a.service_id;\n\nconst evento = (c, clave, apuntados) => {\n  let summary, lineas, inicio = c.start_at, fin = c.end_at;\n  if (apuntados) {\n    // La hora y el servicio, de los propios apuntados: una clase que se recalcula porque\n    // alguien se fue de ella no tiene ninguna cita pendiente de la que sacarlos.\n    const a0 = apuntados[0];\n    inicio = a0.start_at; fin = a0.end_at;\n    const servicio = (a0.service_id && a0.service_id.name) || c.servicio || 'Clase';\n    const n = apuntados.length;\n    summary = `${servicio} · ${n} ${n === 1 ? 'apuntado' : 'apuntados'}`;\n    lineas = ['Apuntados:', ...apuntados.map((a) => {\n      const ct = a.contact_id || {};\n      return `- ${nombre(ct)}${ct.company ? ' (' + ct.company + ')' : ''}: ${enlace(a.id)}`;\n    })];\n  } else {\n    const ct = c.contacto || {};\n    summary = `${c.servicio} · ${nombre(ct)}`;\n    lineas = [`Cliente: ${nombre(ct)}`];\n    if (ct.company) lineas.push(`Empresa: ${ct.company}`);\n    if (c.notes) lineas.push('', String(c.notes));\n    lineas.push('', `En el panel: ${enlace(c.id)}`);\n  }\n  return {\n    id: idEvento(clave),\n    status: 'confirmed',\n    summary,\n    description: [...lineas, '', PIE].join('\\n'),\n    start: { dateTime: DateTime.fromISO(inicio, { zone: 'utc' }).toISO(), timeZone: 'Europe/Madrid' },\n    end: { dateTime: DateTime.fromISO(fin, { zone: 'utc' }).toISO(), timeZone: 'Europe/Madrid' },\n    transparency: 'opaque',\n    reminders: { useDefault: false, overrides: [{ method: 'popup', minutes: 15 }] },\n    extendedProperties: { private: { aegora_clave: clave } },\n  };\n};\n\nconst ops = new Map();\nfor (const c of citas) {\n  if (!ops.has(c.clave)) ops.set(c.clave, { c, desmarcar: [], relacionadas: [] });\n  ops.get(c.clave).desmarcar.push({ id: c.id, updated_at: c.updated_at });\n}\n// Los eventos donde estaba antes una cita pendiente (ver «Code · Eventos de antes»): una\n// clase se rehace con quien quede en ella, o se borra si no queda nadie; un evento\n// individual que ya no es su clave, se borra. No desmarcan nada por sí mismos: sus\n// `relacionadas` siguen pendientes si esto falla, para que se reintente.\nconst { extras } = $('Code · Eventos de antes').first().json;\nfor (const e of extras) {\n  if (!ops.has(e.clave)) ops.set(e.clave, { c: { ...e, antes: true }, desmarcar: [], relacionadas: e.relacionadas });\n}\n\nconst salida = [];\nfor (const [clave, { c, desmarcar, relacionadas }] of ops) {\n  const fila = filaDe[clave] || null;\n  // Una clase de antes sigue en el calendario donde está (el recurso es el mismo, y con él\n  // quien la atiende); si esa cuenta ya no está conectada, `pausa` como cualquier otra.\n  const con = c.antes ? null : (c.empleado_id ? conDe[c.empleado_id] : null);\n  const destino = c.antes ? (c.grupo && fila && conectado(fila.buzon) ? fila.buzon : null) : (con ? con.calendario_id : null);\n  let quiere = null;\n  let apuntados = null;\n  if (destino) {\n    if (c.grupo) {\n      apuntados = asistentes.filter((a) => ms(a.start_at) === ms(c.start_at) && servicioDe(a) === c.servicio_id\n        && (a.recursos || []).some((x) => x.resource_id === c.recurso_id && x.role === 'primary'));\n      if (apuntados.length) quiere = evento(c, clave, apuntados);\n    } else if (!c.antes && c.status !== 'cancelled') {\n      quiere = evento(c, clave, null);\n    }\n  }\n  // Qué citas lleva el evento: es lo que permite encontrarlo cuando una se va.\n  const enEvento = quiere ? (apuntados ? apuntados.map((a) => a.id).sort().join(',') : c.id) : null;\n  const tiene = !!(fila && fila.external_event_id);\n  const origen = tiene ? fila.buzon : null;\n  let op;\n  if (fila && fila.estado === 'error' && fila.date_updated\n      && Date.now() - DateTime.fromISO(fila.date_updated).toMillis() < ESPERA_TRAS_ERROR_MS) op = 'esperar';\n  else if (destino && !tokenDe[destino]) op = 'esperar';\n  else if (tiene && conectado(origen) && !tokenDe[origen]) op = 'esperar';\n  else if (quiere && !tiene) op = 'crear';\n  else if (quiere && origen === destino) op = 'actualizar';\n  else if (quiere) op = conectado(origen) ? 'mover' : 'crear';\n  else if (tiene) op = conectado(origen) ? 'borrar' : 'pausa';\n  else op = 'nada';\n\n  salida.push({ json: {\n    op, clave, desmarcar, relacionadas, citas: enEvento,\n    calendario: destino,\n    calendario_anterior: origen,\n    token: destino ? tokenDe[destino] : null,\n    token_anterior: origen ? (tokenDe[origen] || null) : null,\n    event_id: tiene ? fila.external_event_id : null,\n    fila_id: fila ? fila.id : null,\n    evento: quiere,\n  } });\n}\nreturn salida;"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -314,7 +327,7 @@
         2000,
         0
       ],
-      "id": "aegoraGoogleCitas-11",
+      "id": "aegoraGoogleCitas-12",
       "name": "Code · Plan"
     },
     {
@@ -426,7 +439,7 @@
         2200,
         0
       ],
-      "id": "aegoraGoogleCitas-12",
+      "id": "aegoraGoogleCitas-13",
       "name": "Switch · Operación"
     },
     {
@@ -460,7 +473,7 @@
         2500,
         -300
       ],
-      "id": "aegoraGoogleCitas-13",
+      "id": "aegoraGoogleCitas-14",
       "name": "Google · Crear evento"
     },
     {
@@ -494,7 +507,7 @@
         2500,
         -150
       ],
-      "id": "aegoraGoogleCitas-14",
+      "id": "aegoraGoogleCitas-15",
       "name": "Google · Actualizar evento"
     },
     {
@@ -525,7 +538,7 @@
         2500,
         0
       ],
-      "id": "aegoraGoogleCitas-15",
+      "id": "aegoraGoogleCitas-16",
       "name": "Google · Borrar evento"
     },
     {
@@ -556,7 +569,7 @@
         2500,
         150
       ],
-      "id": "aegoraGoogleCitas-16",
+      "id": "aegoraGoogleCitas-17",
       "name": "Google · Borrar del calendario anterior"
     },
     {
@@ -590,12 +603,12 @@
         2750,
         150
       ],
-      "id": "aegoraGoogleCitas-17",
+      "id": "aegoraGoogleCitas-18",
       "name": "Google · Crear en el calendario nuevo"
     },
     {
       "parameters": {
-        "jsCode": "\n// Lo que respondió Google, convertido en lo que hay que guardar en `calendar_sync`. La\n// operación se lee del Plan por emparejamiento (`.item`): $json aquí es la respuesta de\n// Google, o el propio plan si no hubo nada que pedirle.\nconst op = $('Code · Plan').item.json;\nconst r = $json ?? {};\nconst code = r.statusCode || 0;\nconst bien = code >= 200 && code < 300;\nconst motivo = () => {\n  const b = r.body;\n  const e = b && b.error;\n  return (`HTTP ${code} · ` + (e ? (e.message || JSON.stringify(e)) : JSON.stringify(b || {}))).slice(0, 900);\n};\nconst idDe = () => (op.evento && op.evento.id) || null;\n\nlet ok = true;\nlet fila = null;\nswitch (op.op) {\n  case 'crear':\n  case 'mover':\n    if (bien && r.body && r.body.id) fila = { estado: 'sincronizada', external_event_id: r.body.id, buzon: op.calendario, error: null };\n    else if (code === 409) {\n      // Ya existe un evento con ese id: una creación repetida, o una cita anulada que\n      // vuelve. Se apunta y la siguiente pasada lo reescribe (PUT lo restaura).\n      ok = false;\n      fila = { estado: 'sin_evento', external_event_id: idDe(), buzon: op.calendario, error: 'El evento ya existía; se reescribe en la siguiente pasada.' };\n    } else {\n      ok = false;\n      fila = { estado: 'error', error: motivo(), buzon: op.calendario, external_event_id: op.op === 'mover' ? null : (op.event_id || null) };\n    }\n    break;\n  case 'actualizar':\n    if (bien) fila = { estado: 'sincronizada', external_event_id: op.event_id, buzon: op.calendario, error: null };\n    else if (code === 404) {\n      // Alguien lo borró a mano (o borró el calendario). Se olvida y se vuelve a crear.\n      ok = false;\n      fila = { estado: 'sin_evento', external_event_id: null, error: 'El evento ya no estaba en Google; se vuelve a crear.' };\n    } else { ok = false; fila = { estado: 'error', error: motivo() }; }\n    break;\n  case 'borrar':\n    // 404 y 410 también son éxito: el evento ya no está, que es lo que se quería.\n    if (bien || code === 404 || code === 410) fila = { estado: 'sin_evento', external_event_id: null, error: null };\n    else { ok = false; fila = { estado: 'error', error: motivo() }; }\n    break;\n  case 'esperar':\n    ok = false;\n    break;\n  default:\n    // nada / pausa: no hay que tocar nada y la cita se desmarca.\n    fila = null;\n}\nconst guardar = !!fila;\nreturn { json: { ...op, token: null, token_anterior: null, _ok: ok, _guardar: guardar, _fila_id: op.fila_id || null,\n  _fila: guardar ? (op.fila_id ? fila : { clave: op.clave, proveedor: 'google', ...fila }) : null } };"
+        "jsCode": "\n// Lo que respondió Google, convertido en lo que hay que guardar en `calendar_sync`. La\n// operación se lee del Plan por emparejamiento (`.item`): $json aquí es la respuesta de\n// Google, o el propio plan si no hubo nada que pedirle.\nconst op = $('Code · Plan').item.json;\nconst r = $json ?? {};\nconst code = r.statusCode || 0;\nconst bien = code >= 200 && code < 300;\nconst motivo = () => {\n  const b = r.body;\n  const e = b && b.error;\n  return (`HTTP ${code} · ` + (e ? (e.message || JSON.stringify(e)) : JSON.stringify(b || {}))).slice(0, 900);\n};\nconst idDe = () => (op.evento && op.evento.id) || null;\n\nlet ok = true;\nlet fila = null;\nswitch (op.op) {\n  case 'crear':\n  case 'mover':\n    if (bien && r.body && r.body.id) fila = { estado: 'sincronizada', external_event_id: r.body.id, buzon: op.calendario, error: null, citas: op.citas };\n    else if (code === 409) {\n      // Ya existe un evento con ese id: una creación repetida, o una cita anulada que\n      // vuelve. Se apunta y la siguiente pasada lo reescribe (PUT lo restaura).\n      ok = false;\n      fila = { estado: 'sin_evento', external_event_id: idDe(), buzon: op.calendario, error: 'El evento ya existía; se reescribe en la siguiente pasada.', citas: op.citas };\n    } else {\n      ok = false;\n      fila = { estado: 'error', error: motivo(), buzon: op.calendario, external_event_id: op.op === 'mover' ? null : (op.event_id || null) };\n    }\n    break;\n  case 'actualizar':\n    if (bien) fila = { estado: 'sincronizada', external_event_id: op.event_id, buzon: op.calendario, error: null, citas: op.citas };\n    else if (code === 404) {\n      // Alguien lo borró a mano (o borró el calendario). Se olvida y se vuelve a crear.\n      ok = false;\n      fila = { estado: 'sin_evento', external_event_id: null, error: 'El evento ya no estaba en Google; se vuelve a crear.', citas: null };\n    } else { ok = false; fila = { estado: 'error', error: motivo() }; }\n    break;\n  case 'borrar':\n    // 404 y 410 también son éxito: el evento ya no está, que es lo que se quería.\n    if (bien || code === 404 || code === 410) fila = { estado: 'sin_evento', external_event_id: null, error: null, citas: null };\n    else { ok = false; fila = { estado: 'error', error: motivo() }; }\n    break;\n  case 'esperar':\n    ok = false;\n    break;\n  default:\n    // nada / pausa: no hay que tocar nada y la cita se desmarca.\n    fila = null;\n}\nconst guardar = !!fila;\nreturn { json: { ...op, token: null, token_anterior: null, _ok: ok, _guardar: guardar, _fila_id: op.fila_id || null,\n  _fila: guardar ? (op.fila_id ? fila : { clave: op.clave, proveedor: 'google', ...fila }) : null } };"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -603,7 +616,7 @@
         3000,
         0
       ],
-      "id": "aegoraGoogleCitas-18",
+      "id": "aegoraGoogleCitas-19",
       "name": "Code · Resultado"
     },
     {
@@ -638,7 +651,7 @@
         3200,
         0
       ],
-      "id": "aegoraGoogleCitas-19",
+      "id": "aegoraGoogleCitas-20",
       "name": "¿Guardar fila?"
     },
     {
@@ -673,7 +686,7 @@
         3400,
         -100
       ],
-      "id": "aegoraGoogleCitas-20",
+      "id": "aegoraGoogleCitas-21",
       "name": "¿Fila nueva?"
     },
     {
@@ -700,7 +713,7 @@
         3600,
         -200
       ],
-      "id": "aegoraGoogleCitas-21",
+      "id": "aegoraGoogleCitas-22",
       "name": "HTTP · Crear fila",
       "credentials": {
         "httpHeaderAuth": {
@@ -733,7 +746,7 @@
         3600,
         0
       ],
-      "id": "aegoraGoogleCitas-22",
+      "id": "aegoraGoogleCitas-23",
       "name": "HTTP · Actualizar fila",
       "credentials": {
         "httpHeaderAuth": {
@@ -744,7 +757,7 @@
     },
     {
       "parameters": {
-        "jsCode": "\n// Las citas que ya están como deben quedan desmarcadas; las que fallaron siguen marcadas.\n// Solo si la cita no ha cambiado desde que se leyó (mismo `updated_at`): un cambio hecho\n// mientras se hablaba con Google no se pierde. Y si guardar la fila falló, tampoco: la\n// próxima pasada crearía otro evento.\nconst base = $('Config (editar por tenant)').first().json.directus_base_url;\nconst salida = [];\n$input.all().forEach((it, i) => {\n  const r = $('Code · Resultado').itemMatching(i).json;\n  const code = it.json && it.json.statusCode;\n  const guardada = code === undefined || (code >= 200 && code < 300);\n  if (!r._ok || !guardada) return;\n  for (const d of r.desmarcar) salida.push({ json: { ...d, directus_base_url: base } });\n});\nreturn salida;"
+        "jsCode": "\n// Las citas que ya están como deben quedan desmarcadas; las que fallaron siguen marcadas.\n// Solo si la cita no ha cambiado desde que se leyó (mismo `updated_at`): un cambio hecho\n// mientras se hablaba con Google no se pierde. Y si guardar la fila falló, tampoco: la\n// próxima pasada crearía otro evento.\n// Una cita tampoco se desmarca si falló el evento de ANTES que la nombra (una clase que\n// había que rehacer o borrar): seguir pendiente es lo que hace que se reintente.\nconst base = $('Config (editar por tenant)').first().json.directus_base_url;\nconst hechas = [];\nconst fallidas = new Set();\n$input.all().forEach((it, i) => {\n  const r = $('Code · Resultado').itemMatching(i).json;\n  const code = it.json && it.json.statusCode;\n  const guardada = code === undefined || (code >= 200 && code < 300);\n  if (!r._ok || !guardada) {\n    for (const d of r.desmarcar) fallidas.add(d.id);\n    for (const id of (r.relacionadas || [])) fallidas.add(id);\n    return;\n  }\n  hechas.push(...r.desmarcar);\n});\nreturn hechas.filter((d) => !fallidas.has(d.id)).map((d) => ({ json: { ...d, directus_base_url: base } }));"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -752,7 +765,7 @@
         3800,
         0
       ],
-      "id": "aegoraGoogleCitas-23",
+      "id": "aegoraGoogleCitas-24",
       "name": "Code · Desmarcar"
     },
     {
@@ -779,7 +792,7 @@
         4000,
         0
       ],
-      "id": "aegoraGoogleCitas-24",
+      "id": "aegoraGoogleCitas-25",
       "name": "HTTP · Desmarcar cita",
       "credentials": {
         "httpHeaderAuth": {
@@ -835,6 +848,17 @@
       ]
     },
     "HTTP · Filas de sincronización": {
+      "main": [
+        [
+          {
+            "node": "Code · Eventos de antes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code · Eventos de antes": {
       "main": [
         [
           {

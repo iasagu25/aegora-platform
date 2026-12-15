@@ -230,6 +230,24 @@ const presets = [
     },
   },
 
+  // El Google Calendar de los empleados: primero de quién es y si funciona. El enlace al
+  // final, que es largo y solo hace falta para mandárselo.
+  {
+    collection: 'conexiones_google',
+    layout: 'tabular',
+    layout_query: {
+      tabular: { fields: ['employee_id', 'estado', 'cuenta', 'ultima_lectura', 'ultimo_error', 'enlace'] },
+    },
+  },
+  // Lo ocupado, por orden de hora: es lo que se compara con la agenda.
+  {
+    collection: 'bloqueos_externos',
+    layout: 'tabular',
+    layout_query: {
+      tabular: { fields: ['resource_id', 'start_at', 'end_at'], sort: ['start_at'] },
+    },
+  },
+
   {
     collection: 'conversation_messages',
     layout: 'tabular',

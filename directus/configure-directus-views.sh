@@ -378,6 +378,20 @@ const displaysDeCampo = [
   // no tiene display, Directus pinta el valor crudo -- el UUID. Hay que decirlo
   // campo a campo, y es exactamente lo que faltaba para que la bandeja enseñara
   // "82dd8445-c51f-..." donde debía decir el nombre de una persona.
+  // Lo mismo con el Google Calendar: de quién es la conexión y de qué recurso es lo
+  // ocupado. Sin esto, las dos listas eran una columna de UUID.
+  {
+    collection: 'conexiones_google',
+    field: 'employee_id',
+    display: 'related-values',
+    display_options: { template: '{{first_name}} {{last_name}}' },
+  },
+  {
+    collection: 'bloqueos_externos',
+    field: 'resource_id',
+    display: 'related-values',
+    display_options: { template: '{{name}}' },
+  },
   ...['conversation_sessions', 'conversation_messages', 'appointments', 'tasks',
     'call_notes'].map(
     (collection) => ({
@@ -405,6 +419,11 @@ const displaysDeCampo = [
     ['conversation_sessions', 'ventana_hasta'],
     // Hasta cuándo calla Lucía porque han contestado desde el móvil.
     ['conversation_sessions', 'silencio_hasta'],
+    // El Google Calendar de los empleados: cuándo se leyó y qué está ocupado.
+    ['conexiones_google', 'ultima_lectura'],
+    ['bloqueos_externos', 'start_at'], ['bloqueos_externos', 'end_at'],
+    ['bloqueos_externos', 'date_created'],
+    ['calendar_sync', 'date_updated'],
   ].map(([collection, field]) => ({
     collection, field,
     display: 'datetime',
