@@ -298,6 +298,16 @@ if grep -qE 'INCOMPLETO|NO ENCONTRADO' "$LOG_WORKFLOWS"; then
 else
   printf ', secretos de WhatsApp y Retell completos\n'
 fi
+# Qué workflows cambian, sacado de la comparación del propio render (workflow-diff.py):
+# el recuento y, de cada uno, su estado y el fichero. El detalle de en qué difiere se queda
+# en el log, que es largo. Si el log no trae la comparación, se dice en vez de callar.
+if grep -q '^Comparado con ' "$LOG_WORKFLOWS"; then
+  printf '              %s\n' "$(grep -m1 '^Comparado con ' "$LOG_WORKFLOWS" | sed 's/^Comparado con [^:]*: *//')"
+  grep -E '^  (cambia|nuevo|sin_publicar)  ' "$LOG_WORKFLOWS" \
+    | sed -E 's/^  ([a-z_]+)  ([^ ]+).*/                \1  \2/' || true
+else
+  printf '              (sin comparación en el log: %s)\n' "$LOG_WORKFLOWS"
+fi
 [[ "$TIENE_WHATSAPP" == true ]] || printf '  plantillas  el tenant no tiene WhatsApp: se omite\n'
 [[ "$SIN_BACKUP" == true ]] && printf '  backup      NO se hace%s\n' "$([[ "$ES_PRUEBAS" == true ]] && echo " (tenant de pruebas)")"
 
