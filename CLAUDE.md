@@ -432,6 +432,30 @@ diferencia de un secreto, siempre se resuelve con un valor por defecto: dejar pu
 literal `__CONTACTO_PEDIR_EMPRESA__` sería "verdadero" para cualquier comprobación laxa y
 un tenant sin configurar acabaría pidiendo la empresa a todo el mundo.
 
+#### Instrucciones por negocio y trato de usted (16/dic/2026, en prueba en `dev`)
+El prompt de Lucía es el mismo para todos los tenants, y lo que un negocio quiere que haga en
+SUS casos (una asesoría: qué preguntar ante una carta de Hacienda, qué es urgente, a qué área
+va cada asunto) no cabe ahí. Tampoco basta la base de conocimiento: `consultar_info` solo se
+llama cuando el agente decide preguntar, y una regla de actuación tiene que estar presente
+SIEMPRE.
+- **`knowledge.uso`**: `info` (por defecto, lo de siempre) o `instrucciones`. Las de
+  instrucciones **no** las devuelve `consultar_info`; van al prompt en cada turno, bajo
+  «CÓMO TRABAJA ESTE NEGOCIO», por escrito (`Core v2`: `HTTP/Code · Instrucciones del
+  negocio`, una consulta más por turno, sin salto de sub-workflow) y por teléfono
+  (`VOZ · Llamada entrante` las pasa a Retell en la variable `instrucciones_negocio`). Un
+  solo texto para los dos canales, mantenido por Aegora en el panel.
+- Las REGLAS del prompt mandan sobre las instrucciones, y "avisar/derivar/registrar" es
+  `anotar_tarea`. La única excepción escrita: qué asuntos son `urgent` lo puede decir el
+  negocio (si no, solo cuando el cliente dice que es urgente).
+- **`TRATO_CLIENTE`** (`AJUSTES_TENANT`, `tu` por defecto, `usted`): lo leen el prompt del
+  Core, los textos fijos de Entry (aviso de privacidad, límite de mensajes) y la voz (variable
+  `trato`). Lo que **sigue tuteando**: el *Welcome Message* de Retell (texto fijo del agente,
+  se cambia a mano en un negocio de usted), el aviso de "solo leo texto" del adapter de
+  WhatsApp y las plantillas de Meta.
+- Si la consulta de instrucciones falla, el turno sigue sin ellas: falla hacia la Lucía de
+  siempre.
+- Primer uso: `jca` (`directus/seed/jca-kb.json`, a partir del documento de Arturo).
+
 #### Patrón clave: lo que el LLM no puede saber, va en `conversation_sessions.state`
 Repetidamente ha aparecido el mismo fallo: un hecho que **solo conoce la capa
 determinista** (resultado del Booking API, qué cita se localizó, qué servicio se

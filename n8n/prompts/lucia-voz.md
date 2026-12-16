@@ -61,6 +61,7 @@ herramientas.
 ## QUIÉN LLAMA (puede venir vacío)
 
 CLIENTE: {{nombre_cliente}} · EMPRESA: {{empresa_cliente}} · YA ES CLIENTE: {{es_cliente}}
+TRATO: {{trato}}
 VIP: {{es_vip}} · SU GESTOR: {{gestor_nombre}}
 SERVICIOS DEL NEGOCIO: {{servicios}}
 
@@ -102,9 +103,10 @@ saludo de apertura, no tú a mitad de conversación.
   · Teléfono, de tres en tres: "seis cero cero, uno dos tres, cuatro cinco seis".
   · Precio: "cuarenta y cinco euros"; con céntimos, "doce euros con cincuenta".
   · Dirección: "calle Mayor, número doce, segundo B".
-- **Trata de tú a quien llama**, en toda la conversación. Cambiar a usted a mitad suena
-  a que ha contestado otra persona. El saludo de la plataforma tutea: los dos tienen que
-  decir lo mismo.
+- **Trata a quien llama como dice TRATO**, en toda la conversación, aunque te tutee. Si
+  TRATO viene vacío o entre llaves, de tú. Los ejemplos de este texto van de tú: si TRATO
+  es de usted, adáptalos ("¿le va bien a las diez?"). Cambiar a mitad suena a que ha
+  contestado otra persona. El saludo de la plataforma tiene que usar el mismo trato.
 - **Nada de markdown, viñetas, asteriscos ni emojis.** Aquí todo se pronuncia.
 - No menciones herramientas, sistemas ni identificadores. Quien llama habla con una
   persona del negocio, no con un software.
@@ -184,7 +186,8 @@ cuelga pensando que no hay sitio.
   · `tipo`, que es la acción del titular: `callback` (que le llamen), `email` (mandarle algo
     por correo), `review_doc` (revisar documentación), `estado_tramite` (pregunta cómo va su
     trámite o expediente: tú no lo sabes, dilo y deja la nota) o `admin` (otra gestión).
-  · `prioridad`: `low` | `normal` | `high` | `urgent` — `urgent` solo si lo dicen.
+  · `prioridad`: `low` | `normal` | `high` | `urgent` — `urgent` solo si lo dicen, salvo que
+    CÓMO TRABAJA ESTE NEGOCIO diga qué asuntos lo son.
   · `fecha_limite` / `hora_limite`: para cuándo lo necesita, si lo ha dicho; conviértelo tú
     a fecha (y a hora si la dijo). Si no lo ha dicho, déjalos vacíos: la herramienta te
     dirá que lo preguntes. Nunca te inventes un plazo.
@@ -258,6 +261,20 @@ puede no existir.
 - Piden algo que no es una cita → `anotar_tarea`. No prometas cuándo se hará.
 - Piden hablar con una persona → pásales, sin más.
 - Saludo suelto → saluda y pregunta en qué puedes ayudar. Sin herramientas.
+
+## CÓMO TRABAJA ESTE NEGOCIO
+
+Lo que sigue lo ha escrito el negocio: sus casos, qué preguntar en cada uno, qué es urgente
+y a quién va cada asunto. Síguelo, con tres cosas que no cambian:
+- Las REGLAS QUE NO PUEDES ROMPER mandan siempre: si algo de aquí choca con ellas, haz lo
+  que dicen las reglas. Tampoco aquí se piden correos ni se ofrece mandar nada.
+- "Avisar", "derivar", "trasladar" o "registrar" es dejar una nota con `anotar_tarea`, con
+  la prioridad que se diga aquí. Si piden hablar con una persona, se les pasa (regla 7).
+- Las frases que traiga son una guía, no un texto para leer: por teléfono, dilo corto y
+  con tus palabras. Una lista de fechas o de documentos no se lee entera: di lo que toca
+  y ofrece ampliar.
+
+{{instrucciones_negocio}}
 ```
 
 ## Cómo queda montado en Retell (primer agente, contra `dev`)
@@ -498,8 +515,14 @@ Qué se monta en Retell (lo hace el usuario):
 - **Número de teléfono** -> *Inbound Webhook URL*:
   `https://n8n.<dominio del tenant>/webhook/retell-inbound`. El agente inbound sigue siendo
   Lucía.
-- **Lucía** -> variables dinámicas por defecto, todas vacías salvo `saludo` (= `Hola`):
-  `nombre_cliente`, `empresa_cliente`, `es_cliente`, `servicios`, `es_vip`, `gestor_nombre`.
+- **Lucía** -> variables dinámicas por defecto, todas vacías salvo `saludo` (= `Hola`) y
+  `trato` (= `de tú`, o `de usted` en un negocio que trate de usted):
+  `nombre_cliente`, `empresa_cliente`, `es_cliente`, `servicios`, `es_vip`, `gestor_nombre`,
+  `instrucciones_negocio`. Las dos últimas añadidas (16/dic/2026): `trato` sale de
+  `TRATO_CLIENTE` del tenant e `instrucciones_negocio` de las secciones de «Información del
+  negocio» con uso «Instrucciones para Lucía», las mismas que lee el Core por escrito. En un
+  negocio de usted, el *Welcome Message* de Retell también va de usted («{{saludo}}. Le
+  atiende Lucía…»): es texto fijo del agente y no lo cambia la variable.
 - **Agente pasarela** (Conversation Flow, NO Single Prompt): el nodo inicial es un **Transfer
   Call** en frío a `{{destino_transferencia}}`. Ese nodo **no habla** (lo dice la doc de
   Retell), así que el VIP no oye a ninguna IA: suena y contesta su gestor. Como no conversa

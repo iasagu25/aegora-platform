@@ -101,6 +101,10 @@ SECRET_FIELDS = {
 # la empresa a todo el mundo.
 AJUSTES_TENANT = {
     "pedir_empresa": ("__CONTACTO_PEDIR_EMPRESA__", "CONTACTO_PEDIR_EMPRESA", "false"),
+    # Cómo trata Lucía al cliente: "usted" (una asesoría) o "tu" (por defecto). Lo leen el
+    # prompt del Core v2, los textos fijos de Entry (aviso de privacidad, límite de mensajes)
+    # y la voz (`VOZ · Llamada entrante` se lo pasa a Retell como variable).
+    "trato_cliente": ("__TRATO_CLIENTE__", "TRATO_CLIENTE", "tu"),
     # Agente de Retell al que se pasa una llamada VIP (`VOZ · Llamada entrante`).
     # Vacío = no hay pasarela y Lucía atiende también a los VIP. Vive en
     # secrets/retell.env junto a la API key, aunque no sea secreto: es de Retell.

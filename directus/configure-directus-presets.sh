@@ -239,6 +239,16 @@ const presets = [
       tabular: { fields: ['employee_id', 'estado', 'cuenta', 'ultima_lectura', 'ultimo_error', 'enlace'] },
     },
   },
+  // La base de conocimiento, en el orden en que la recibe Lucía, con su uso a la vista:
+  // una instrucción y una información se escriben distinto y conviene ver cuál es cuál.
+  {
+    collection: 'knowledge',
+    layout: 'tabular',
+    layout_query: {
+      tabular: { fields: ['title', 'uso', 'active'], sort: ['sort'] },
+    },
+  },
+
   // Lo ocupado, por orden de hora: es lo que se compara con la agenda.
   {
     collection: 'bloqueos_externos',

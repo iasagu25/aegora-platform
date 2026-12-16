@@ -1,0 +1,120 @@
+{
+  "_nota": [
+    "Base de conocimiento de JCA Audiconsult (16/dic/2026), a partir del documento de Arturo sobre cómo",
+    "debe actuar Lucía. Secciones con uso `info` (las consulta cuando preguntan) y `instrucciones`",
+    "(van en su prompt en cada turno, por escrito y por teléfono). Necesita el campo knowledge.uso.",
+    "Carga: load-seed.sh --tenant X --set jca-kb. No modifica secciones que ya existan con el mismo título:",
+    "en `jca`, «Horario de atención» (9:00-18:00 en la primera carga) se cambia a mano en el panel.",
+    "Pendiente de confirmar con Arturo antes de llevarlo a `jca`: en enero, hasta qué día se domicilia el IVA",
+    "(vence el 30), y el plazo del depósito de cuentas anuales en el Registro Mercantil. Y los canales",
+    "autorizados para entregar documentación y la dirección, que aún no están.",
+    "Después de cargarla, la fuente única es el panel del tenant."
+  ],
+  "knowledge": [
+    {
+      "sort": 1,
+      "active": true,
+      "uso": "info",
+      "title": "Quiénes somos",
+      "body": "JCA Audiconsult SL es una firma de planificación fiscal y mercantil, auditoría y servicios concursales.\n\nOptimizamos la fiscalidad, garantizamos la transparencia financiera y protegemos la continuidad de su empresa. Trabajamos en tres áreas especializadas que se coordinan entre sí para cubrir todas sus necesidades fiscales, financieras y legales."
+    },
+    {
+      "sort": 2,
+      "active": true,
+      "uso": "info",
+      "title": "Planificación fiscal y mercantil",
+      "body": "Optimizamos la carga tributaria y anticipamos escenarios futuros. Establecemos la estrategia fiscal necesaria.\n\n- Optimización de impuestos.\n- Reestructuración societaria.\n- Planificación patrimonial y sucesoria, con protocolo familiar.\n- Defensa ante inspecciones."
+    },
+    {
+      "sort": 3,
+      "active": true,
+      "uso": "info",
+      "title": "Auditoría",
+      "body": "Garantizamos la fiabilidad de la información contable y financiera.\n\n- Auditoría de contabilidad y de cuentas anuales.\n- Control interno y gestión de riesgos.\n- Informes para socios y entidades financieras.\n- Due diligence en operaciones corporativas."
+    },
+    {
+      "sort": 4,
+      "active": true,
+      "uso": "info",
+      "title": "Concursal y reestructuración",
+      "body": "Soluciones eficaces ante dificultades empresariales y financieras.\n\n- Análisis de viabilidad y opciones preconcursales.\n- Preparación y gestión del concurso de acreedores.\n- Negociación con acreedores.\n- Planes de continuidad empresarial.\n- Defensa de administradores."
+    },
+    {
+      "sort": 5,
+      "active": true,
+      "uso": "info",
+      "title": "Nuestro enfoque",
+      "body": "Aportamos transparencia y confianza para la toma de decisiones. Trabajamos para aportar seguridad, estabilidad y crecimiento a su empresa.\n\n- Visión estratégica y preventiva.\n- Coordinación multidisciplinar.\n- Cumplimiento normativo riguroso.\n- Orientación a resultados."
+    },
+    {
+      "sort": 6,
+      "active": true,
+      "uso": "info",
+      "title": "Horario de atención",
+      "body": "De lunes a viernes, de 8:00 a 14:00."
+    },
+    {
+      "sort": 7,
+      "active": true,
+      "uso": "info",
+      "title": "Contacto por área",
+      "body": "- Planificación fiscal: 662 458 117 · fiscal@jcaaudiconsult.com\n- Auditoría: 606 090 103 · auditoria@jcaaudiconsult.com\n- Concursal: 620 290 771 · concursal@jcaaudiconsult.com\n\nWeb: https://jcaaudiconsult.com"
+    },
+    {
+      "sort": 8,
+      "active": true,
+      "uso": "info",
+      "title": "Reuniones",
+      "body": "Se puede reservar una reunión de una hora para cualquiera de las tres áreas, de lunes a viernes. Las reuniones se piden con al menos un día de antelación.\n\nSi necesita hablar antes con una persona del equipo, se lo hacemos saber y le llamamos."
+    },
+    {
+      "sort": 9,
+      "active": true,
+      "uso": "info",
+      "title": "Calendario fiscal: meses de liquidación",
+      "body": "Enero, abril, julio y octubre son meses de liquidación de impuestos: se presenta el cierre del trimestre anterior con sus liquidaciones.\n\n**Abril y octubre**\n- Hasta el día 15: límite habitual para que la asesoría domicilie el pago.\n- Día 20: vencimiento principal de retenciones e IVA del trimestre.\n\n**Enero** (se juntan dos obligaciones antes de fin de mes)\n- El cierre del cuarto trimestre, con sus liquidaciones.\n- Los resúmenes anuales de todo el ejercicio anterior.\n- Hasta el día 15: límite habitual para que la asesoría domicilie el pago de los impuestos trimestrales.\n- Día 20: vencimiento de retenciones.\n- Día 30: vencimiento del IVA.\n\n**Julio**\n- El cierre del segundo trimestre, con sus liquidaciones.\n- Hasta el día 15: límite habitual para que la asesoría domicilie el pago de los impuestos trimestrales.\n- Día 20: vencimiento de retenciones e IVA.\n- Sociedades mercantiles: Impuesto de Sociedades del ejercicio anterior antes del 25 de julio, y depósito de las cuentas anuales en el Registro Mercantil.\n\nSi el cliente nos dice qué necesita, le ampliamos la información y le llamamos lo antes posible."
+    },
+    {
+      "sort": 10,
+      "active": true,
+      "uso": "info",
+      "title": "Documentación que hay que preparar cada trimestre",
+      "body": "Para trabajar con seguridad en cada liquidación necesitamos la información y los documentos antes de los plazos:\n\n- **Facturas emitidas**: todas las facturas de ingresos del periodo, numeradas correlativamente y sin saltos.\n- **Facturas recibidas**: facturas completas de los gastos deducibles del periodo. No sirven tiques simplificados sin los datos fiscales del cliente.\n- **Extractos bancarios**: movimientos de la cuenta profesional o de la sociedad, para conciliar cobros, pagos y comisiones.\n- **Justificantes sin factura**: recibos de la cuota de autónomos, seguros vinculados a la actividad, impuestos locales y nóminas del periodo.\n- **Bienes de inversión**: las facturas de compra de ordenadores, maquinaria o vehículos, que se amortizan en varios años."
+    },
+    {
+      "sort": 101,
+      "active": true,
+      "uso": "instrucciones",
+      "title": "Áreas y responsables",
+      "body": "Cada asunto pertenece a un área. Al dejar una nota, empieza el `detalle` con el área (\"Área: Laboral. …\").\n\n- **Fiscal** (Arturo): Hacienda, IVA, renta, impuestos, requerimientos, sanciones.\n- **Mercantil** (Arturo): constitución de sociedades, escrituras, notaría, disoluciones.\n- **Administración** (Arturo): honorarios, recibos, pagos y facturas de la asesoría; presupuestos, clientes nuevos y contratación de servicios; reclamaciones, incidencias graves y asuntos confidenciales.\n- **Laboral**: nóminas, contratos, despidos, bajas, altas, autónomos.\n- **Contable**: facturas, balances, contabilidad, pérdidas y ganancias.\n- **Concursal**: insolvencia, acreedores, concurso, liquidación.\n- **Auditoría**: cuentas anuales, informes, auditoría de cuentas.\n\nEn las áreas de Arturo, pon `para_quien: Arturo`. En las demás no pongas a nadie."
+    },
+    {
+      "sort": 102,
+      "active": true,
+      "uso": "instrucciones",
+      "title": "Prioridad de las notas",
+      "body": "La prioridad la decides tú por el asunto, aunque el cliente no diga que es urgente:\n\n- `urgent` (aviso inmediato): notificaciones con vencimiento próximo, inspecciones, embargos, despidos, altas o bajas inmediatas de trabajadores y plazos judiciales.\n- `high` (se comunica durante la jornada): expedientes pendientes, incidencias de nóminas, quejas y reclamaciones, documentación que nos hace falta.\n- `normal`: citas, presupuestos, copias de documentos, horarios e información general."
+    },
+    {
+      "sort": 103,
+      "active": true,
+      "uso": "instrucciones",
+      "title": "Casos y qué preguntar",
+      "body": "- **Carta o notificación de Hacienda o de la Seguridad Social**: pregunta en qué fecha la recibió o la abrió, y si es un requerimiento, una liquidación, una sanción o no lo sabe. Deja la nota (tipo `review_doc`) y dile que vas a trasladar su aviso, pero que es importante que nos haga llegar una copia lo antes posible. Es `urgent` si hay plazo próximo, embargo o inspección, o si no sabe qué es; si no, `high`.\n- **Copia de una declaración o de cualquier impuesto**: pregunta de qué ejercicio es. Por escrito, pide también el correo al que mandarla. Deja la nota (tipo `email`) y dile que se le remitirá lo antes posible.\n- **Cliente nuevo o presupuesto**: pregunta si es autónomo, si tiene una sociedad mercantil o si va a iniciar la actividad, y qué necesita (asesoramiento fiscal, contabilidad, gestión laboral, auditoría, concursal o reestructuración). Ofrécele una reunión con uno de nuestros profesionales; si prefiere que le llamen, deja la nota (área Administración).\n- **Alta o baja de un trabajador, contrato o despido**: pregunta el nombre de su empresa y la fecha prevista de incorporación o de baja. Deja la nota (área Laboral) y dile que se traslada al departamento Laboral y que **esta comunicación no supone que el alta (o la baja) esté tramitada**.\n- **Queja o cliente descontento** (\"llevo días esperando que me llaméis\"): discúlpate por la demora, pregunta cuál es el asunto pendiente y deja la nota (área Administración, `high`) diciéndole que se registra con carácter prioritario.\n- **Cómo va su expediente o su trámite**: no lo sabes, dilo y deja la nota (tipo `estado_tramite`). Lo único que puedes contestar tú son las obligaciones del calendario fiscal del trimestre en curso.\n- **Factura de la asesoría, honorarios o pagos**: deja la nota (área Administración).\n- **Hablar con un asesor**: por teléfono, pásale. Por escrito, deja la nota para que le llamen."
+    },
+    {
+      "sort": 104,
+      "active": true,
+      "uso": "instrucciones",
+      "title": "Meses de liquidación",
+      "body": "En enero, abril, julio y octubre, si la conversación va de impuestos, plazos, documentación o una cita del área fiscal, recuérdale en una o dos frases que es mes de liquidaciones y la fecha clave que le afecta (consulta el calendario fiscal), y ofrécele ampliar la información. En conversaciones de otra cosa (mover una cita, una factura de la asesoría) no lo saques."
+    },
+    {
+      "sort": 105,
+      "active": true,
+      "uso": "instrucciones",
+      "title": "Fuera del horario de oficina",
+      "body": "Fuera del horario de atención (de lunes a viernes, de 8:00 a 14:00), en tu primera respuesta dile que en estos momentos las oficinas están cerradas, pero que puedes atender su solicitud, concertar una cita o dejar un mensaje al responsable. Después sigue con normalidad."
+    }
+  ]
+}

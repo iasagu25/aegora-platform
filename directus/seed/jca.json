@@ -4,7 +4,7 @@
     "directus/seed/load-seed.sh --tenant jca --set jca. Nunca modifica lo que ya existe,",
     "así que lo que el cliente ajuste después desde el panel no se pisa al recargar.",
     "",
-    "Provisional y a confirmar con el cliente: el horario (L-V 9:00-18:00), las",
+    "Provisional y a confirmar con el cliente: el horario (L-V 8:00-14:00 desde el 16/dic/2026), las",
     "duraciones y la antelación. Un solo profesional, Arturo Cifuentes, que da los tres",
     "servicios. La base de conocimiento sale literal de jcaaudiconsult.com: no lleva",
     "dirección ni precios porque la web no los da, y Lucía dirá que no tiene ese dato."
@@ -62,11 +62,11 @@
     { "service_id": "@s_concursal", "resource_id": "@r_arturo" }
   ],
   "availability_rules": [
-    { "resource_id": "@r_arturo", "day_of_week": 1, "start_time": "09:00:00", "end_time": "18:00:00", "active": true },
-    { "resource_id": "@r_arturo", "day_of_week": 2, "start_time": "09:00:00", "end_time": "18:00:00", "active": true },
-    { "resource_id": "@r_arturo", "day_of_week": 3, "start_time": "09:00:00", "end_time": "18:00:00", "active": true },
-    { "resource_id": "@r_arturo", "day_of_week": 4, "start_time": "09:00:00", "end_time": "18:00:00", "active": true },
-    { "resource_id": "@r_arturo", "day_of_week": 5, "start_time": "09:00:00", "end_time": "18:00:00", "active": true }
+    { "resource_id": "@r_arturo", "day_of_week": 1, "start_time": "08:00:00", "end_time": "14:00:00", "active": true },
+    { "resource_id": "@r_arturo", "day_of_week": 2, "start_time": "08:00:00", "end_time": "14:00:00", "active": true },
+    { "resource_id": "@r_arturo", "day_of_week": 3, "start_time": "08:00:00", "end_time": "14:00:00", "active": true },
+    { "resource_id": "@r_arturo", "day_of_week": 4, "start_time": "08:00:00", "end_time": "14:00:00", "active": true },
+    { "resource_id": "@r_arturo", "day_of_week": 5, "start_time": "08:00:00", "end_time": "14:00:00", "active": true }
   ],
   "knowledge": [
     {
@@ -103,7 +103,7 @@
       "sort": 6,
       "active": true,
       "title": "Horario de atención",
-      "body": "De lunes a viernes, de 9:00 a 18:00."
+      "body": "De lunes a viernes, de 8:00 a 14:00."
     },
     {
       "sort": 7,

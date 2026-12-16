@@ -658,6 +658,7 @@ const fieldTranslations = {
     title: 'Título',
     body: 'Contenido',
     active: 'Activa',
+    uso: 'Uso',
   },
 
   service_resources: {

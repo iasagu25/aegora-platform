@@ -5454,7 +5454,7 @@ fields:
       group: null
       hidden: false
       interface: input-rich-text-md
-      note: Markdown. Se inyecta tal cual en el prompt del agente de conocimiento.
+      note: Markdown. Lucía lo recibe tal cual.
       options: null
       readonly: false
       required: false
@@ -5473,6 +5473,53 @@ fields:
       data_type: text
       default_value: null
       max_length: null
+      numeric_precision: null
+      numeric_scale: null
+      is_nullable: true
+      is_unique: false
+      is_indexed: false
+      is_primary_key: false
+      is_generated: false
+      generation_expression: null
+      has_auto_increment: false
+      foreign_key_table: null
+      foreign_key_column: null
+  - collection: knowledge
+    field: uso
+    type: string
+    meta:
+      collection: knowledge
+      conditions: null
+      display: null
+      display_options: null
+      field: uso
+      group: null
+      hidden: false
+      interface: select-dropdown
+      note: "Información: Lucía la consulta cuando le preguntan algo (horario, servicios, plazos). Instrucciones: cómo tiene que actuar en este negocio; las tiene presentes en cada mensaje y en cada llamada, y nunca se las lee al cliente tal cual."
+      options:
+        choices:
+        - text: Información para el cliente
+          value: info
+        - text: Instrucciones para Lucía
+          value: instrucciones
+      readonly: false
+      required: false
+      searchable: true
+      sort: 6
+      special: null
+      translations:
+        - language: es-ES
+          translation: Uso
+      validation: null
+      validation_message: null
+      width: half
+    schema:
+      name: uso
+      table: knowledge
+      data_type: character varying
+      default_value: info
+      max_length: 32
       numeric_precision: null
       numeric_scale: null
       is_nullable: true
