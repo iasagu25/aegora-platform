@@ -35,6 +35,9 @@
             },
             {
               "name": "tenant_timezone"
+            },
+            {
+              "name": "trato"
             }
           ]
         }
@@ -1112,7 +1115,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Lo que este negocio quiere que Lucía haga en sus casos (una asesoría: qué preguntar ante\n// una carta de Hacienda, qué es urgente...). Son las secciones de «Información del negocio»\n// con `uso: instrucciones`, y van al prompt en CADA turno: una regla que solo estuviera en la\n// base de conocimiento la leería cuando el agente decidiera consultarla, o sea casi nunca.\n// Las mantiene Aegora desde el panel (el gestor solo las lee).\n//\n// Falla hacia la Lucía de siempre: si la consulta no sale, el turno sigue sin instrucciones.\n// El trato (tú / usted) es un ajuste del tenant (TRATO_CLIENTE), no una instrucción: lo\n// necesitan también textos fijos que no pasan por el modelo.\nconst base = $('Code · Quién es').first().json;\nlet instrucciones_negocio = '';\ntry {\n  const r = $json ?? {};\n  const filas = ((r.statusCode ?? 0) < 300 && r.body && Array.isArray(r.body.data)) ? r.body.data : [];\n  instrucciones_negocio = filas\n    .map((x) => ('### ' + String(x.title || '').trim() + '\\n' + String(x.body || '').trim()).trim())\n    .join('\\n\\n');\n} catch (e) {}\nconst trato = String(base.trato_cliente || '').trim().toLowerCase() === 'usted' ? 'usted' : 'tu';\nreturn [{ json: { ...base, instrucciones_negocio, trato_cliente: trato } }];"
+        "jsCode": "// Lo que este negocio quiere que Lucía haga en sus casos (una asesoría: qué preguntar ante\n// una carta de Hacienda, qué es urgente...). Son las secciones de «Información del negocio»\n// con `uso: instrucciones`, y van al prompt en CADA turno: una regla que solo estuviera en la\n// base de conocimiento la leería cuando el agente decidiera consultarla, o sea casi nunca.\n// Las mantiene Aegora desde el panel (el gestor solo las lee).\n//\n// Falla hacia la Lucía de siempre: si la consulta no sale, el turno sigue sin instrucciones.\n// El trato (tú / usted) es un ajuste del tenant (TRATO_CLIENTE), no una instrucción: lo\n// necesitan también textos fijos que no pasan por el modelo.\nconst base = $('Code · Quién es').first().json;\nlet instrucciones_negocio = '';\ntry {\n  const r = $json ?? {};\n  const filas = ((r.statusCode ?? 0) < 300 && r.body && Array.isArray(r.body.data)) ? r.body.data : [];\n  instrucciones_negocio = filas\n    .map((x) => ('### ' + String(x.title || '').trim() + '\\n' + String(x.body || '').trim()).trim())\n    .join('\\n\\n');\n} catch (e) {}\n// Lo decide Entry al empezar la conversación (`trato`), porque con TRATO_CLIENTE=contacto\n// depende de si el cliente ya estaba en la base de datos y tiene que mantenerse. Si no llega\n// (un llamante que no sea Entry), se aplica el ajuste con lo que se sabe aquí.\nconst modo = String(base.trato_cliente || '').trim().toLowerCase();\nconst trato = ['tu', 'usted'].includes(base.trato) ? base.trato\n  : modo === 'usted' ? 'usted'\n  : modo === 'contacto' ? (base.contact_id ? 'tu' : 'usted')\n  : 'tu';\nreturn [{ json: { ...base, instrucciones_negocio, trato_cliente: trato } }];"
       },
       "id": "v2-instrucciones-code",
       "name": "Code · Instrucciones del negocio",

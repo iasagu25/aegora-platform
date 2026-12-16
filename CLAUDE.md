@@ -447,11 +447,14 @@ SIEMPRE.
 - Las REGLAS del prompt mandan sobre las instrucciones, y "avisar/derivar/registrar" es
   `anotar_tarea`. La única excepción escrita: qué asuntos son `urgent` lo puede decir el
   negocio (si no, solo cuando el cliente dice que es urgente).
-- **`TRATO_CLIENTE`** (`AJUSTES_TENANT`, `tu` por defecto, `usted`): lo leen el prompt del
-  Core, los textos fijos de Entry (aviso de privacidad, límite de mensajes) y la voz (variable
-  `trato`). Lo que **sigue tuteando**: el *Welcome Message* de Retell (texto fijo del agente,
-  se cambia a mano en un negocio de usted), el aviso de "solo leo texto" del adapter de
-  WhatsApp y las plantillas de Meta.
+- **`TRATO_CLIENTE`** (`AJUSTES_TENANT`): `tu` (por defecto), `usted`, o **`contacto`**: de
+  tú a quien ya está en la base de datos y de usted a quien no (decidido para `jca`). Con
+  `contacto` el trato **se decide al empezar la conversación y se mantiene** (Entry lo guarda
+  en `state.trato`): si Lucía da de alta al cliente a mitad, no cambia de usted a tú en el
+  mensaje siguiente. Un hilo de WhatsApp no se cierra nunca, así que **tras 12 h sin mensajes
+  cuenta como conversación nueva** y se vuelve a decidir. En voz se decide antes de
+  descolgar (variables `trato` y `atiende`, esta para el *Welcome Message*). Lo que **sigue
+  tuteando**: el aviso de "solo leo texto" del adapter de WhatsApp y las plantillas de Meta.
 - Si la consulta de instrucciones falla, el turno sigue sin ellas: falla hacia la Lucía de
   siempre.
 - Primer uso: `jca` (`directus/seed/jca-kb.json`, a partir del documento de Arturo).

@@ -515,14 +515,15 @@ Qué se monta en Retell (lo hace el usuario):
 - **Número de teléfono** -> *Inbound Webhook URL*:
   `https://n8n.<dominio del tenant>/webhook/retell-inbound`. El agente inbound sigue siendo
   Lucía.
-- **Lucía** -> variables dinámicas por defecto, todas vacías salvo `saludo` (= `Hola`) y
-  `trato` (= `de tú`, o `de usted` en un negocio que trate de usted):
+- **Lucía** -> variables dinámicas por defecto, todas vacías salvo `saludo` (= `Hola`),
+  `trato` y `atiende` (los de quien no conocemos: `de tú` / `Te atiende`, o `de usted` /
+  `Le atiende` en un tenant con `TRATO_CLIENTE` `usted` o `contacto`):
   `nombre_cliente`, `empresa_cliente`, `es_cliente`, `servicios`, `es_vip`, `gestor_nombre`,
-  `instrucciones_negocio`. Las dos últimas añadidas (16/dic/2026): `trato` sale de
-  `TRATO_CLIENTE` del tenant e `instrucciones_negocio` de las secciones de «Información del
-  negocio» con uso «Instrucciones para Lucía», las mismas que lee el Core por escrito. En un
-  negocio de usted, el *Welcome Message* de Retell también va de usted («{{saludo}}. Le
-  atiende Lucía…»): es texto fijo del agente y no lo cambia la variable.
+  `instrucciones_negocio`. Añadidas el 16/dic/2026: `trato` y `atiende` salen de
+  `TRATO_CLIENTE` (con `contacto`, de tú si el número es de un contacto y de usted si no) e
+  `instrucciones_negocio` de las secciones de «Información del negocio» con uso
+  «Instrucciones para Lucía», las mismas que lee el Core por escrito. El *Welcome Message*
+  lleva el verbo como variable para que concuerde: «{{saludo}}. {{atiende}} Lucía, …».
 - **Agente pasarela** (Conversation Flow, NO Single Prompt): el nodo inicial es un **Transfer
   Call** en frío a `{{destino_transferencia}}`. Ese nodo **no habla** (lo dice la doc de
   Retell), así que el VIP no oye a ninguna IA: suena y contesta su gestor. Como no conversa
