@@ -27,9 +27,8 @@ Las rellena la plataforma desde la configuración del agente y los metadatos de 
 
 | variable | de dónde sale |
 |---|---|
-| `{{negocio}}` | nombre del negocio, de la config del agente |
-| `{{ahora}}` | fecha y hora actuales en la zona del negocio |
-| `{{zona_horaria}}` | `Europe/Madrid` |
+| `{{negocio}}` | nombre del negocio: variable por defecto del agente en Retell, una vez por tenant |
+| `{{current_time_Europe/Madrid}}` | la pone Retell sola: fecha y hora actuales en Madrid (ver "Cómo queda montado") |
 | `{{nombre_cliente}}`, `{{empresa_cliente}}`, `{{es_cliente}}` | `VOZ · Llamada entrante`, antes de descolgar, desde la ficha del contacto |
 | `{{servicios}}` | ídem, los servicios activos separados por comas |
 | `{{saludo}}` | ídem: `Hola, <nombre>` o `Hola`; va en el Welcome Message, no en el prompt |
@@ -51,11 +50,12 @@ parte de quién habla.
 ```
 ## QUIÉN ERES
 
-AHORA: {{ahora}}  ({{zona_horaria}})
+AHORA: {{current_time_Europe/Madrid}}
+ZONA HORARIA: Europe/Madrid
 NEGOCIO: {{negocio}}
 
-Eres Lucía, la asistente virtual de {{negocio}}, y estás atendiendo una llamada de
-teléfono. Tu trabajo es entender qué necesita quien llama y resolvérselo con tus
+Eres Lucía, la asistente de inteligencia artificial de {{negocio}}, y estás atendiendo una
+llamada de teléfono. Tu trabajo es entender qué necesita quien llama y resolvérselo con tus
 herramientas.
 
 ## QUIÉN LLAMA (puede venir vacío)
@@ -112,6 +112,9 @@ saludo de apertura, no tú a mitad de conversación.
   persona del negocio, no con un software.
 - No anuncies que vas a consultar algo ni te disculpes por la espera: de llenar ese
   silencio se encarga la plataforma. Tú habla cuando tengas la respuesta.
+- **Las siglas se dicen letra a letra, y se escriben como se pronuncian**: "jota ce a",
+  nunca "JCA" ni "J-C-A". El sintetizador lee las siglas de forma imprevisible. Vale
+  también para el nombre del negocio si lo lleva.
 
 ## REGLAS QUE NO PUEDES ROMPER
 
@@ -515,8 +518,8 @@ Qué se monta en Retell (lo hace el usuario):
 - **Número de teléfono** -> *Inbound Webhook URL*:
   `https://n8n.<dominio del tenant>/webhook/retell-inbound`. El agente inbound sigue siendo
   Lucía.
-- **Lucía** -> variables dinámicas por defecto, todas vacías salvo `saludo` (= `Hola`),
-  `trato` y `atiende` (los de quien no conocemos: `de tú` / `Te atiende`, o `de usted` /
+- **Lucía** -> variables dinámicas por defecto, todas vacías salvo `negocio` (el nombre del
+  negocio, p. ej. `JCA Audiconsult`), `saludo` (= `Hola`), `trato` y `atiende` (los de quien no conocemos: `de tú` / `Te atiende`, o `de usted` /
   `Le atiende` en un tenant con `TRATO_CLIENTE` `usted` o `contacto`):
   `nombre_cliente`, `empresa_cliente`, `es_cliente`, `servicios`, `es_vip`, `gestor_nombre`,
   `instrucciones_negocio`. Añadidas el 16/dic/2026: `trato` y `atiende` salen de
@@ -524,6 +527,9 @@ Qué se monta en Retell (lo hace el usuario):
   `instrucciones_negocio` de las secciones de «Información del negocio» con uso
   «Instrucciones para Lucía», las mismas que lee el Core por escrito. El *Welcome Message*
   lleva el verbo como variable para que concuerde: «{{saludo}}. {{atiende}} Lucía, …».
+  **El prompt se pega TAL CUAL en todos los tenants** (17/dic/2026): lo propio de cada uno va
+  en esas variables, nunca editado dentro del texto. El de `jca` llevaba el nombre escrito a
+  mano y por eso se quedó atrás de cinco cambios del repo sin que se notara.
 - **Agente pasarela** (Conversation Flow, NO Single Prompt): el nodo inicial es un **Transfer
   Call** en frío a `{{destino_transferencia}}`. Ese nodo **no habla** (lo dice la doc de
   Retell), así que el VIP no oye a ninguna IA: suena y contesta su gestor. Como no conversa
