@@ -502,6 +502,7 @@ const fieldTranslations = {
     trato: 'Trato',
     gestor_id: 'Gestor asignado',
     whatsapp: 'WhatsApp',
+    es_cliente: 'Cliente',
   },
 
   numeros_bloqueados: {
@@ -548,6 +549,7 @@ const fieldTranslations = {
     llamar: 'Llamar',
     assignee_id: 'Responsable',
     assigned_at: 'Fecha de asignación',
+    cita_id: 'Cita',
     title: 'Título',
     description: 'Descripción',
     status: 'Estado',
@@ -572,6 +574,7 @@ const fieldTranslations = {
     external_provider: 'Proveedor externo',
     external_event_id: 'ID del evento externo',
     calendario_pendiente: 'Pendiente de sincronizar',
+    aviso_confirmacion: 'Aviso de confirmación pendiente',
     created_at: 'Fecha de creación',
     updated_at: 'Última modificación',
   },
@@ -587,6 +590,7 @@ const fieldTranslations = {
     minimum_notice_minutes: 'Antelación mínima (minutos)',
     maximum_booking_days: 'Se puede reservar con (días)',
     requires_confirmation: 'Requiere confirmación',
+    solo_clientes: 'Solo para clientes',
     active: 'Activo',
     date_created: 'Fecha de creación',
     date_updated: 'Última modificación',

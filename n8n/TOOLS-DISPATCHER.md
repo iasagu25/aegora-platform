@@ -137,6 +137,7 @@ Después de `Responder` -- con la respuesta ya entregada a la plataforma de voz 
 | `reprogramar_cita` → `ok: true, motivo: reprogramada` | `aegora_cita_confirmada` (servicio de `antes`, día y hora de `cita`) |
 | `cancelar_cita` → `ok: true, motivo: cancelada` | `aegora_cita_anulada` |
 | cualquier otra cosa, o `canal` distinto de `voz` | nada (`no_aplica`) |
+| una cita provisional (`solicitada`, o `cita.pendiente_confirmar`) | nada (`cita_provisional`): sale `aegora_cita_confirmada` cuando el negocio la confirma, desde `AVISO · Cita confirmada` |
 
 Parámetros: `[servicio, fecha_label, hora]`. Si falta alguno no se envía nada y la
 ejecución dice por qué.

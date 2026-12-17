@@ -116,6 +116,10 @@ Tareas (tasks):
 Contactos (contacts):
   vista            Tabla: nombre, apellidos, empresa, email, teléfonos
 
+Marcadores (globales, en el menú de la colección):
+  Citas · Por confirmar   las provisionales: «Programada» de un servicio con
+                          «Requiere confirmación», la más próxima primero
+
 Alcance:
   presets GLOBALES (user y role a NULL): los hereda todo el mundo, también
   los usuarios que se creen después. No tocan los presets personales que
@@ -287,6 +291,29 @@ async function api(method, path, body) {
   return text ? JSON.parse(text) : null;
 }
 
+// Marcadores globales: vistas con nombre que salen bajo la colección en el menú, para
+// todo el mundo. Se encuentran por colección + nombre, así que renombrar uno aquí deja
+// el viejo (se borra a mano en el panel).
+const marcadores = [
+  // Las citas provisionales (servicio con «Requiere confirmación», aún «Programada»):
+  // lo que alguien tiene que confirmar o anular. Cada una tiene además su nota
+  // «Confirmar cita», que es lo que avisa; esto es para verlas todas juntas.
+  {
+    collection: 'appointments',
+    bookmark: 'Por confirmar',
+    icon: 'pending_actions',
+    layout: 'tabular',
+    layout_query: {
+      tabular: { fields: ['start_at', 'contact_id', 'service_id', 'status'], sort: ['start_at'] },
+    },
+    layout_options: { tabular: { spacing: 'compact' } },
+    filter: { _and: [
+      { status: { _eq: 'scheduled' } },
+      { service_id: { requires_confirmation: { _eq: true } } },
+    ] },
+  },
+];
+
 const todos = (await api('GET', '/presets?limit=-1&fields=id,user,role,collection,bookmark')).data ?? [];
 
 for (const preset of presets) {
@@ -301,6 +328,19 @@ for (const preset of presets) {
   } else {
     await api('POST', '/presets', { ...preset, user: null, role: null, bookmark: null });
     console.log(`Creado       ${preset.collection} -> ${preset.layout}`);
+  }
+}
+
+for (const m of marcadores) {
+  const actual = todos.find(
+    p => p.collection === m.collection && !p.user && !p.role && p.bookmark === m.bookmark
+  );
+  if (actual) {
+    await api('PATCH', `/presets/${actual.id}`, m);
+    console.log(`Actualizado  ${m.collection} · marcador «${m.bookmark}»`);
+  } else {
+    await api('POST', '/presets', { ...m, user: null, role: null });
+    console.log(`Creado       ${m.collection} · marcador «${m.bookmark}»`);
   }
 }
 

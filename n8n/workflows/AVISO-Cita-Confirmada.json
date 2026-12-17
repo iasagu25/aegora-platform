@@ -1,0 +1,285 @@
+{
+  "id": "aegoraAvisoCitaConfirmada",
+  "name": "AVISO · Cita confirmada",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 1
+            }
+          ]
+        }
+      },
+      "id": "acc-01",
+      "name": "Cada minuto",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -700,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": true,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c1",
+              "name": "tenant",
+              "type": "string",
+              "value": "__TENANT_ID__"
+            },
+            {
+              "id": "c2",
+              "name": "directus_base_url",
+              "type": "string",
+              "value": "__DIRECTUS_BASE_URL__"
+            },
+            {
+              "id": "c3",
+              "name": "tenant_timezone",
+              "type": "string",
+              "value": "Europe/Madrid"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "acc-02",
+      "name": "Config (editar por tenant)",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -480,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Config (editar por tenant)').first().json.directus_base_url }}/items/appointments",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "specifyQuery": "json",
+        "jsonQuery": "={{ JSON.stringify({ filter: JSON.stringify({ aviso_confirmacion: { _eq: true }, status: { _eq: 'confirmed' } }), fields: 'id,start_at,service_id.name,contact_id.id,contact_id.phones.phone_normalized,contact_id.phones.phone_number,contact_id.phones.is_primary,contact_id.phones.can_whatsapp', sort: 'start_at', limit: 50 }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "fullResponse": true
+            }
+          }
+        }
+      },
+      "id": "acc-03",
+      "name": "HTTP · Por avisar",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -260,
+        0
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "__CRED_DIRECTUS__",
+          "name": "Directus"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Citas provisionales que alguien acaba de pasar a «Confirmada». La marca\n// `aviso_confirmacion` la pone la base de datos (directus/sql/citas-por-confirmar.sql) en\n// el paso de «Programada» a «Confirmada» de un servicio con «Requiere confirmación», venga\n// del panel o de donde venga. Aquí solo se lee la marca, se quita y se avisa.\n//\n// Si la consulta falla, falla A LA VISTA: una lista vacía por un 403 no avisaría a nadie.\nconst cfg = $('Config (editar por tenant)').first().json;\nconst r = $json || {};\nconst code = r.statusCode || 0;\nif (code < 200 || code >= 300) {\n  const msg = (r.body && r.body.errors && r.body.errors[0] && r.body.errors[0].message) || code;\n  throw new Error(`HTTP · Por avisar: Directus devolvió ${code} (${msg})`);\n}\nconst citas = (r.body && r.body.data) || [];\n// Una pasada sin nada que avisar acaba aquí y no deja ejecución guardada.\nif (!citas.length) return [];\n\nconst tz = cfg.tenant_timezone || 'Europe/Madrid';\nconst limpio = (v) => (v === undefined || v === null) ? '' : String(v).trim();\nconst digitos = (v) => limpio(v).replace(/[^\\d]/g, '');\n// Mismo criterio que el resto: 9 dígitos que empiezan por 6/7/8/9 son españoles sin el 34.\nconst aE164 = (d) => (/^[6789]\\d{8}$/.test(d) ? `34${d}` : d);\n// Un fijo español no tiene WhatsApp salvo que la ficha diga lo contrario (`can_whatsapp`).\nconst esFijoEs = (d) => /^34[89]\\d{8}$/.test(d);\nconst telefonoDe = (contacto) => {\n  const tels = ((contacto && contacto.phones) || [])\n    .map((p) => ({ ...p, _d: aE164(digitos(p.phone_normalized || p.phone_number)) }))\n    .filter((p) => p._d);\n  const orden = (p) => (p.can_whatsapp === true ? 0 : 2) + (p.is_primary === true ? 0 : 1);\n  const validos = tels.filter((p) => p.can_whatsapp === true || !esFijoEs(p._d))\n    .sort((a, b) => orden(a) - orden(b));\n  return validos.length ? validos[0]._d : '';\n};\n\nconst ahora = DateTime.now();\nconst salida = [];\nfor (const a of citas) {\n  const ct = (a.contact_id && typeof a.contact_id === 'object') ? a.contact_id : null;\n  const inicio = DateTime.fromISO(a.start_at).setZone(tz).setLocale('es');\n  const servicio = limpio(a.service_id && a.service_id.name);\n  const base = { cita: a.id, hora: inicio.toFormat('yyyy-LL-dd HH:mm') };\n  // Lo que no se manda se dice en la ejecución, y la marca se quita igual: si no, la misma\n  // cita volvería a salir en cada pasada.\n  let motivo = null, telefono = '';\n  if (inicio < ahora) motivo = 'cita_pasada';\n  else if (!ct) motivo = 'sin_contacto';\n  else if (!servicio) motivo = 'sin_servicio';\n  else if (!(telefono = telefonoDe(ct))) motivo = 'sin_movil';\n  salida.push({ json: motivo ? { ...base, _enviar: false, motivo } : { ...base, _enviar: true,\n    telefono,\n    plantilla: 'aegora_cita_confirmada',\n    // \"Te confirmamos tu cita de {{1}} el {{2}} a las {{3}}.\" -- mismo formato de día que\n    // la confirmación por voz (fecha_label de las tools).\n    parametros: JSON.stringify([servicio, inicio.toFormat(\"cccc d 'de' LLLL\"), inicio.toFormat('HH:mm')]),\n    contact_id: ct.id,\n  } });\n}\nreturn salida;"
+      },
+      "id": "acc-04",
+      "name": "Code · Preparar avisos",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -40,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ $('Config (editar por tenant)').first().json.directus_base_url }}/items/appointments",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ keys: $('Code · Preparar avisos').all().map((i) => i.json.cita), data: { aviso_confirmacion: false } }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "fullResponse": true
+            }
+          }
+        }
+      },
+      "id": "acc-05",
+      "name": "HTTP · Quitar marca",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        180,
+        0
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "__CRED_DIRECTUS__",
+          "name": "Directus"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// La marca ya está quitada: se vuelven a sacar las citas que había que avisar. Se quita\n// ANTES de enviar, como reserva: dos pasadas solapadas no mandan el mismo mensaje dos\n// veces. Un envío fallido no se reintenta solo (queda `fallido` en la bandeja, como en el\n// resto de plantillas); si hace falta, se manda desde la bandeja.\nconst r = $json || {};\nconst code = r.statusCode || 0;\nif (code < 200 || code >= 300) {\n  const msg = (r.body && r.body.errors && r.body.errors[0] && r.body.errors[0].message) || code;\n  throw new Error(`HTTP · Quitar marca: Directus devolvió ${code} (${msg}). No se ha enviado nada.`);\n}\nreturn $('Code · Preparar avisos').all().filter((i) => i.json._enviar === true);"
+      },
+      "id": "acc-06",
+      "name": "Code · A quién avisar",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        400,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "aegoraWhatsappPlantilla",
+          "mode": "id"
+        },
+        "mode": "each",
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "telefono": "={{ $json.telefono }}",
+            "plantilla": "={{ $json.plantilla }}",
+            "parametros": "={{ $json.parametros }}",
+            "contact_id": "={{ $json.contact_id }}"
+          },
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {}
+      },
+      "id": "acc-07",
+      "name": "Execute · WhatsApp plantilla",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        620,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Una línea con lo que ha pasado en esta pasada.\nconst items = $input.all().map((i) => i.json);\nlet omitidos = [];\ntry { omitidos = $('Code · Preparar avisos').all().map((i) => i.json).filter((x) => !x._enviar); } catch (e) {}\nreturn [{ json: {\n  enviados: items.filter((x) => x.enviado).length,\n  fallidos: items.filter((x) => !x.enviado).map((x) => x.error || x.motivo || 'desconocido'),\n  omitidos,\n} }];"
+      },
+      "id": "acc-08",
+      "name": "Code · Balance",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        840,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Cada minuto": {
+      "main": [
+        [
+          {
+            "node": "Config (editar por tenant)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config (editar por tenant)": {
+      "main": [
+        [
+          {
+            "node": "HTTP · Por avisar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP · Por avisar": {
+      "main": [
+        [
+          {
+            "node": "Code · Preparar avisos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code · Preparar avisos": {
+      "main": [
+        [
+          {
+            "node": "HTTP · Quitar marca",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP · Quitar marca": {
+      "main": [
+        [
+          {
+            "node": "Code · A quién avisar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code · A quién avisar": {
+      "main": [
+        [
+          {
+            "node": "Execute · WhatsApp plantilla",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute · WhatsApp plantilla": {
+      "main": [
+        [
+          {
+            "node": "Code · Balance",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "all",
+    "timezone": "Europe/Madrid"
+  }
+}

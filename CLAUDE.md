@@ -460,6 +460,30 @@ SIEMPRE.
   siempre.
 - Primer uso: `jca` (`directus/seed/jca-kb.json`, a partir del documento de Arturo).
 
+#### Citas provisionales y casilla «Cliente» (17/dic/2026, en prueba en `dev`)
+Pedido por `jca`: hay estudios (auditoría, concursal) que hacen personas que **no están en el
+panel** y que Arturo tiene que confirmar. Decidido: esas citas van al recurso de Arturo, el
+servicio dice quién atiende, y la cita es **provisional** hasta que alguien la confirme.
+- **Provisional = `scheduled` + servicio con `requires_confirmation`.** El Booking API no se
+  toca (crea siempre `scheduled`). `reservar_cita` devuelve `solicitada` (no `reservada`) y
+  `atiende: null`; `mis_citas` y `reprogramar_cita` marcan `pendiente_confirmar`. El
+  despachador de voz NO manda `aegora_cita_confirmada` por una provisional.
+- **Lo demás lo hace la base de datos** (`directus/sql/citas-por-confirmar.sql`): al crearla
+  Lucía (`source = 'ai'`), una nota «Confirmar cita: …» con `tasks.cita_id`; al salir de
+  `scheduled`, la nota se cierra (confirmada -> hecha, otra cosa -> cancelada); al moverla, la
+  nota cambia de hora; al pasar a `confirmed`, `appointments.aviso_confirmacion = true`, y
+  `AVISO · Cita confirmada` (cada minuto) manda la plantilla y quita la marca ANTES de
+  enviar. Triggers y no workflow porque la confirmación es un clic en el panel.
+- La nota vence **después del siguiente envío agrupado** (13:00/17:00): una nota creada por
+  SQL no pasa por el aviso inmediato de `anotar_tarea`, y el agrupado deja fuera lo que vence
+  antes de su hora. Si cambian esas horas, cambian también en el SQL.
+- **`contacts.es_cliente`** lo marca el negocio, y es lo que significa YA ES CLIENTE en los
+  dos prompts (antes era "está en contactos", y Lucía da de alta a cualquiera que deja una
+  nota). Un servicio con **`services.solo_clientes`** solo se reserva a quien la tiene
+  (`solo_clientes` si no); `26` devuelve las dos marcas del servicio. El **trato** (tú/usted)
+  sigue yendo por estar en contactos.
+- Marcador global «Por confirmar» en Citas (`configure-directus-presets.sh`).
+
 #### Patrón clave: lo que el LLM no puede saber, va en `conversation_sessions.state`
 Repetidamente ha aparecido el mismo fallo: un hecho que **solo conoce la capa
 determinista** (resultado del Booking API, qué cita se localizó, qué servicio se

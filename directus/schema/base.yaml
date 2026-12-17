@@ -7352,7 +7352,9 @@ fields:
       group: null
       hidden: false
       interface: boolean
-      note: Whether a booking needs explicit confirmation after creation
+      note: 'Las citas de este servicio quedan provisionales («Programada») hasta que alguien
+        las pase a «Confirmada». Lucía dice que queda solicitada, se crea una nota para confirmarla
+        y, al confirmarla, el cliente recibe la confirmación por WhatsApp.'
       options: null
       readonly: false
       required: false
@@ -10232,6 +10234,181 @@ fields:
       has_auto_increment: false
       foreign_key_table: null
       foreign_key_column: null
+  - collection: contacts
+    field: es_cliente
+    type: boolean
+    meta:
+      collection: contacts
+      conditions: null
+      display: null
+      display_options: null
+      field: es_cliente
+      group: null
+      hidden: false
+      interface: boolean
+      note: 'Cliente del negocio. Lo marca el negocio, nunca Lucía: los servicios «Solo para
+        clientes» solo se reservan a quien lo tenga marcado, y Lucía lo sabe al hablar.'
+      options: null
+      readonly: false
+      required: false
+      searchable: true
+      sort: 16
+      special:
+      - cast-boolean
+      translations:
+      - language: es-ES
+        translation: Cliente
+      validation: null
+      validation_message: null
+      width: half
+    schema:
+      name: es_cliente
+      table: contacts
+      data_type: boolean
+      default_value: false
+      max_length: null
+      numeric_precision: null
+      numeric_scale: null
+      is_nullable: true
+      is_unique: false
+      is_indexed: false
+      is_primary_key: false
+      is_generated: false
+      generation_expression: null
+      has_auto_increment: false
+      foreign_key_table: null
+      foreign_key_column: null
+  - collection: services
+    field: solo_clientes
+    type: boolean
+    meta:
+      collection: services
+      conditions: null
+      display: null
+      display_options: null
+      field: solo_clientes
+      group: null
+      hidden: false
+      interface: boolean
+      note: Solo se reserva a contactos marcados como «Cliente». A los demás Lucía no se lo
+        reserva y les ofrece dejar una nota.
+      options: null
+      readonly: false
+      required: false
+      searchable: true
+      sort: 17
+      special:
+      - cast-boolean
+      translations:
+      - language: es-ES
+        translation: Solo para clientes
+      validation: null
+      validation_message: null
+      width: half
+    schema:
+      name: solo_clientes
+      table: services
+      data_type: boolean
+      default_value: false
+      max_length: null
+      numeric_precision: null
+      numeric_scale: null
+      is_nullable: true
+      is_unique: false
+      is_indexed: false
+      is_primary_key: false
+      is_generated: false
+      generation_expression: null
+      has_auto_increment: false
+      foreign_key_table: null
+      foreign_key_column: null
+  - collection: appointments
+    field: aviso_confirmacion
+    type: boolean
+    meta:
+      collection: appointments
+      conditions: null
+      display: null
+      display_options: null
+      field: aviso_confirmacion
+      group: null
+      hidden: true
+      interface: boolean
+      note: Lo marca la base de datos cuando una cita provisional pasa a «Confirmada»; lo desmarca
+        el aviso por WhatsApp al cliente.
+      options: null
+      readonly: true
+      required: false
+      searchable: true
+      sort: 31
+      special:
+      - cast-boolean
+      translations: null
+      validation: null
+      validation_message: null
+      width: half
+    schema:
+      name: aviso_confirmacion
+      table: appointments
+      data_type: boolean
+      default_value: false
+      max_length: null
+      numeric_precision: null
+      numeric_scale: null
+      is_nullable: true
+      is_unique: false
+      is_indexed: false
+      is_primary_key: false
+      is_generated: false
+      generation_expression: null
+      has_auto_increment: false
+      foreign_key_table: null
+      foreign_key_column: null
+  - collection: tasks
+    field: cita_id
+    type: uuid
+    meta:
+      collection: tasks
+      conditions: null
+      display: related-values
+      display_options:
+        template: '{{start_at}} · {{service_id.name}}'
+      field: cita_id
+      group: null
+      hidden: false
+      interface: select-dropdown-m2o
+      note: La cita de la que trata la nota, si la hay (p. ej. una cita provisional por confirmar).
+      options:
+        template: '{{start_at}} · {{service_id.name}}'
+      readonly: true
+      required: false
+      searchable: true
+      sort: 14
+      special:
+      - m2o
+      translations:
+      - language: es-ES
+        translation: Cita
+      validation: null
+      validation_message: null
+      width: half
+    schema:
+      name: cita_id
+      table: tasks
+      data_type: uuid
+      default_value: null
+      max_length: null
+      numeric_precision: null
+      numeric_scale: null
+      is_nullable: true
+      is_unique: false
+      is_indexed: false
+      is_primary_key: false
+      is_generated: false
+      generation_expression: null
+      has_auto_increment: false
+      foreign_key_table: appointments
+      foreign_key_column: id
 systemFields:
   - collection: directus_activity
     field: timestamp
@@ -10828,3 +11005,24 @@ relations:
       constraint_name: bloqueos_externos_resource_id_foreign
       on_update: NO ACTION
       on_delete: CASCADE
+  - collection: tasks
+    field: cita_id
+    related_collection: appointments
+    meta:
+      junction_field: null
+      many_collection: tasks
+      many_field: cita_id
+      one_allowed_collections: null
+      one_collection: appointments
+      one_collection_field: null
+      one_deselect_action: nullify
+      one_field: null
+      sort_field: null
+    schema:
+      table: tasks
+      column: cita_id
+      foreign_key_table: appointments
+      foreign_key_column: id
+      constraint_name: tasks_cita_id_foreign
+      on_update: NO ACTION
+      on_delete: SET NULL
