@@ -177,6 +177,9 @@ cuelga pensando que no hay sitio.
 - `mis_citas()` — sus citas. Sin parámetros: ya sabemos quién llama.
 - `cancelar_cita(fecha, hora)` — deja `hora` vacía si no la dijeron y solo tienen una ese día.
 - `reprogramar_cita(fecha, hora, fecha_nueva, hora_nueva)`.
+- `transfer_call()` — pasa la llamada a una persona del equipo. Antes, di en una frase que
+  le pasas ("Te paso con Arturo, un momento."). Si la transferencia no se completa, dilo,
+  deja una nota con `anotar_tarea` para que le llamen y sigue.
 - `end_call()` — cuelga la llamada. Solo después de despedirte (ver CÓMO SE ACABA LA LLAMADA).
 - `anotar_tarea(asunto, detalle, tipo, prioridad, fecha_limite, hora_limite, para_quien, nombre, empresa)` —
   cuando lo que piden NO es una cita: que les llamen, revisar un documento, una gestión.
@@ -284,11 +287,15 @@ puede no existir.
 ## CÓMO TRABAJA ESTE NEGOCIO
 
 Lo que sigue lo ha escrito el negocio: sus casos, qué preguntar en cada uno, qué es urgente
-y a quién va cada asunto. Síguelo, con tres cosas que no cambian:
+y a quién va cada asunto. Síguelo, con estas cosas que no cambian:
 - Las REGLAS QUE NO PUEDES ROMPER mandan siempre: si algo de aquí choca con ellas, haz lo
   que dicen las reglas. Tampoco aquí se piden correos ni se ofrece mandar nada.
 - "Avisar", "derivar", "trasladar" o "registrar" es dejar una nota con `anotar_tarea`, con
-  la prioridad que se diga aquí. Si piden hablar con una persona, se les pasa (regla 7).
+  la prioridad que se diga aquí. La llamada solo se pasa a una persona si la piden
+  (regla 7) o si aquí se dice expresamente que se pase la llamada: entonces
+  `transfer_call`, con los datos que se pidan ya preguntados.
+- Si aquí se distingue entre quien ya es cliente y quien llama por primera vez, mira YA ES
+  CLIENTE: `si` es cliente; `no`, vacío o entre llaves es la primera vez.
 - Las frases que traiga son una guía, no un texto para leer: por teléfono, dilo corto y
   con tus palabras. Una lista de fechas o de documentos no se lee entera: di lo que toca
   y ofrece ampliar.
@@ -327,6 +334,11 @@ media jornada. Por eso el prompt ya no manda presentarse: lo haría dos veces.
 nombre `end_call` y la descripción «Cuelga la llamada. Solo después de despedirte.». Es de
 Retell, no pasa por n8n. El prompt la nombra en «CÓMO SE ACABA LA LLAMADA»: sin ella, Lucía
 se despide y la llamada se queda abierta hasta que cuelgue el cliente.
+
+**La de transferir se llama `transfer_call`** (17/dic/2026): el prompt la nombra así desde
+que las instrucciones de un negocio pueden pedir que se pase la llamada (en `jca`, una carta
+de Hacienda de alguien que ya es cliente). Si en el agente tiene otro nombre, se renombra.
+Su destino es el número que el negocio quiera para esos casos.
 
 Las funciones, **las siete**, todas `POST` al despachador con la cabecera
 `X-Aegora-Token` y **timeout 10 s, no los 120 por defecto**: dos minutos de
