@@ -519,14 +519,17 @@ Qué se monta en Retell (lo hace el usuario):
   `https://n8n.<dominio del tenant>/webhook/retell-inbound`. El agente inbound sigue siendo
   Lucía.
 - **Lucía** -> variables dinámicas por defecto, todas vacías salvo `negocio` (el nombre del
-  negocio, p. ej. `JCA Audiconsult`), `saludo` (= `Hola`), `trato` y `atiende` (los de quien no conocemos: `de tú` / `Te atiende`, o `de usted` /
-  `Le atiende` en un tenant con `TRATO_CLIENTE` `usted` o `contacto`):
+  negocio, p. ej. `JCA Audiconsult`), `saludo` (= `Hola`), `trato` y `ayudar` (los de quien no
+  conocemos: `de tú` / `ayudarte`, o `de usted` / `ayudarle` en un tenant con `TRATO_CLIENTE`
+  `usted` o `contacto`):
   `nombre_cliente`, `empresa_cliente`, `es_cliente`, `servicios`, `es_vip`, `gestor_nombre`,
-  `instrucciones_negocio`. Añadidas el 16/dic/2026: `trato` y `atiende` salen de
+  `instrucciones_negocio`. Añadidas el 16/dic/2026: `trato` y `ayudar` salen de
   `TRATO_CLIENTE` (con `contacto`, de tú si el número es de un contacto y de usted si no) e
   `instrucciones_negocio` de las secciones de «Información del negocio» con uso
   «Instrucciones para Lucía», las mismas que lee el Core por escrito. El *Welcome Message*
-  lleva el verbo como variable para que concuerde: «{{saludo}}. {{atiende}} Lucía, …».
+  lleva la pregunta final como variable para que concuerde con el trato:
+  «{{saludo}}, soy Lucía, la asistente IA de …, esta llamada está siendo grabada. ¿En qué
+  puedo {{ayudar}}?».
   **El prompt se pega TAL CUAL en todos los tenants** (17/dic/2026): lo propio de cada uno va
   en esas variables, nunca editado dentro del texto. El de `jca` llevaba el nombre escrito a
   mano y por eso se quedó atrás de cinco cambios del repo sin que se notara.

@@ -453,7 +453,8 @@ SIEMPRE.
   en `state.trato`): si Lucía da de alta al cliente a mitad, no cambia de usted a tú en el
   mensaje siguiente. Un hilo de WhatsApp no se cierra nunca, así que **tras 12 h sin mensajes
   cuenta como conversación nueva** y se vuelve a decidir. En voz se decide antes de
-  descolgar (variables `trato` y `atiende`, esta para el *Welcome Message*). Lo que **sigue
+  descolgar (variables `trato` y `ayudar`, esta para el «¿En qué puedo {{ayudar}}?» del
+  *Welcome Message*). Lo que **sigue
   tuteando**: el aviso de "solo leo texto" del adapter de WhatsApp y las plantillas de Meta.
 - Si la consulta de instrucciones falla, el turno sigue sin ellas: falla hacia la Lucía de
   siempre.
