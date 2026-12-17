@@ -1416,6 +1416,13 @@ Zadarma usa cada vez que la cabecera `From` no le llega en E.164 exacto o no coi
 CallerID por defecto -> el número real), no en Retell. Si algún día vuelve a salir un
 número que no es el nuestro, mirar ahí primero.
 
+**Transferencia con aviso previo (17/dic/2026, `jca`)**: `transfer_call` pasa a ser
+*Agentic Warm Transfer* de Retell. Un segundo agente (*transfer agent*, prompt en
+`n8n/prompts/lucia-transferencia.md`) llama a la persona, le resume quién llama y para qué, y
+ella decide; si no la coge, el cliente vuelve con Lucía, que deja la nota. Lo hablado en esa
+segunda llamada NO vuelve a Lucía, así que ahí no se aceptan recados. Solo en llamadas de
+teléfono, y la segunda llamada se cobra aparte.
+
 **Confirmación por WhatsApp de lo hecho por teléfono (24/sep/2026).** Reservar, mover o
 anular una cita por voz manda una plantilla al mismo número: `aegora_cita_confirmada`
 (reserva y cambio) o `aegora_cita_anulada`. Tres decisiones:

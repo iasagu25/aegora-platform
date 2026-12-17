@@ -180,8 +180,11 @@ cuelga pensando que no hay sitio.
 - `cancelar_cita(fecha, hora)` — deja `hora` vacía si no la dijeron y solo tienen una ese día.
 - `reprogramar_cita(fecha, hora, fecha_nueva, hora_nueva)`.
 - `transfer_call()` — pasa la llamada a una persona del equipo. Antes, di en una frase que
-  le pasas ("Te paso con Arturo, un momento."). Si la transferencia no se completa, dilo,
-  deja una nota con `anotar_tarea` para que le llamen y sigue.
+  le pones un momento en espera mientras le avisas ("Un momento, que aviso a Arturo."): esa
+  persona puede no poder atenderle ahora, así que no prometas que se la pasas. **Si después
+  sigues hablando con quien llama, es que no ha podido atenderle**: díselo sin dar
+  explicaciones ("Ahora mismo no puede atenderte"), deja una nota con `anotar_tarea` para
+  que le llamen y sigue.
 - `end_call()` — cuelga la llamada. Solo después de despedirte (ver CÓMO SE ACABA LA LLAMADA).
 - `anotar_tarea(asunto, detalle, tipo, prioridad, fecha_limite, hora_limite, para_quien, nombre, empresa)` —
   cuando lo que piden NO es una cita: que les llamen, revisar un documento, una gestión.
@@ -352,6 +355,13 @@ se despide y la llamada se queda abierta hasta que cuelgue el cliente.
 que las instrucciones de un negocio pueden pedir que se pase la llamada (en `jca`, una carta
 de Hacienda de alguien que ya es cliente). Si en el agente tiene otro nombre, se renombra.
 Su destino es el número que el negocio quiera para esos casos.
+
+**Y es una transferencia "agentic warm"** (17/dic/2026, `jca`): antes de pasar la llamada,
+un segundo agente llama a esa persona, le cuenta en dos frases quién llama y para qué, y ella
+decide si la coge. Si dice que no, no contesta o salta el buzón, el cliente vuelve con Lucía,
+que deja la nota. Ese segundo agente es un *transfer agent* de Retell con su propio prompt,
+`n8n/prompts/lucia-transferencia.md`, donde está también cómo se configura. Solo funciona en
+llamadas de teléfono, no en las de prueba por web.
 
 Las funciones, **las siete**, todas `POST` al despachador con la cabecera
 `X-Aegora-Token` y **timeout 10 s, no los 120 por defecto**: dos minutos de
