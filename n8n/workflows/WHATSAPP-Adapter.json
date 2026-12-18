@@ -1108,6 +1108,134 @@
         1580,
         860
       ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Config (editar por tenant)').first().json.directus_base_url }}/items/documentos_recibidos",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "specifyQuery": "json",
+        "jsonQuery": "={{ JSON.stringify(($json._adjunto || !$json.entry || !$json.entry.message) ? { limit: 0 } : { filter: JSON.stringify({ _and: [ { session_key: { _eq: $json.entry.session_key } }, { procesado: { _eq: false } }, { created_at: { _gte: '$NOW(-2 minutes)' } } ] }), fields: 'id,pie', sort: '-created_at', limit: 1 }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "fullResponse": true
+            }
+          }
+        }
+      },
+      "id": "wa-tanda-01",
+      "name": "HTTP · ¿Tanda de archivos abierta?",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        2020,
+        240
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "__CRED_DIRECTUS__",
+          "name": "Directus"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Un texto que llega mientras se guarda una tanda de archivos («pásalo a Juan» justo\n// después de mandar dos PDF) no es un turno aparte: va con los archivos. Se añade al pie del\n// último y lo lee Lucía en el mensaje 📎 de la tanda. Si fuera un turno suyo, Lucía\n// contestaría dos veces y a veces con datos cruzados (la tanda empieza antes de que el\n// turno del texto llegue a su memoria). Si llega cuando la tanda ya se avisó, es un mensaje\n// normal. Si la consulta falla, también: falla hacia Lucía.\nconst base = $('Code · ¿Empleado?').first().json;\nif (base._adjunto || !base.entry || !String(base.entry.message || '').trim()) return [{ json: { ...base, _a_tanda: false } }];\nconst r = $json ?? {};\nconst fila = (r.statusCode >= 200 && r.statusCode < 300 && r.body && Array.isArray(r.body.data)) ? r.body.data[0] : null;\nif (!fila) return [{ json: { ...base, _a_tanda: false } }];\nconst pie = [String(fila.pie || '').trim(), String(base.entry.message).trim()].filter(Boolean).join(' / ');\nreturn [{ json: { ...base, _a_tanda: true, _doc_id: fila.id, _pie: pie.slice(0, 2000) } }];"
+      },
+      "id": "wa-tanda-02",
+      "name": "Code · ¿Va con los archivos?",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2240,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "wa-tanda-03-c",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "leftValue": "={{ $json._a_tanda === true }}",
+              "rightValue": ""
+            }
+          ]
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "wa-tanda-03",
+      "name": "¿Con los archivos?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2460,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ $('Config (editar por tenant)').first().json.directus_base_url }}/items/documentos_recibidos/{{ $json._doc_id }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ pie: $json._pie }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "fullResponse": true
+            }
+          }
+        }
+      },
+      "id": "wa-tanda-04",
+      "name": "HTTP · Añadir a la tanda",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        2680,
+        320
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "__CRED_DIRECTUS__",
+          "name": "Directus"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Añadido al pie: acaba aquí, la respuesta la da el mensaje 📎 de la tanda. Si no se pudo\n// añadir, el texto sigue a Lucía como un mensaje normal: mejor dos respuestas que perderlo.\nconst r = $json ?? {};\nif (r.statusCode >= 200 && r.statusCode < 300) return [];\nconst base = $('Code · ¿Va con los archivos?').first().json;\nreturn [{ json: { ...base, _a_tanda: false } }];"
+      },
+      "id": "wa-tanda-05",
+      "name": "Code · ¿Añadido?",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2900,
+        320
+      ]
     }
   ],
   "connections": {
@@ -1470,7 +1598,7 @@
         ],
         [
           {
-            "node": "Execute · AGENT-Lucia-Entry",
+            "node": "HTTP · ¿Tanda de archivos abierta?",
             "type": "main",
             "index": 0
           }
@@ -1509,6 +1637,68 @@
           },
           {
             "node": "HTTP · ¿Es empleado?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP · ¿Tanda de archivos abierta?": {
+      "main": [
+        [
+          {
+            "node": "Code · ¿Va con los archivos?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code · ¿Va con los archivos?": {
+      "main": [
+        [
+          {
+            "node": "¿Con los archivos?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Con los archivos?": {
+      "main": [
+        [
+          {
+            "node": "HTTP · Añadir a la tanda",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Execute · AGENT-Lucia-Entry",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP · Añadir a la tanda": {
+      "main": [
+        [
+          {
+            "node": "Code · ¿Añadido?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code · ¿Añadido?": {
+      "main": [
+        [
+          {
+            "node": "Execute · AGENT-Lucia-Entry",
             "type": "main",
             "index": 0
           }

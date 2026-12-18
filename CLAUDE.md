@@ -646,6 +646,12 @@ mismo motivo por el que no se le manda el teléfono del cliente).
   ejecuciones; la fila se crea ANTES de descargar, así que mientras uno sube los demás lo
   ven y callan. Avisa la del archivo que terminó el último. `wamid` es único: un reintento
   de Meta choca al registrar y se para.
+- **Un texto que llega mientras se guarda la tanda va con ella** (adaptador, `¿Tanda de
+  archivos abierta?`): si hay archivos sin procesar de esa conversación de hace menos de
+  2 min, el texto se añade al pie del último y no es un turno de Lucía. Si fuera un turno,
+  contestaba dos veces y a veces cruzaba datos (el 📎 empezaba antes de que el texto llegara
+  a su memoria). Un texto que llega ANTES que los archivos sí es un turno: el prompt le dice
+  que no anote nada hasta el 📎.
 - Acuse de Lucía: «se lo paso a Arturo» solo si la nota quedó asignada a él; si no, «se lo
   envío al equipo». Para saber que «pásaselo a Juan» habla de alguien de la casa, el prompt
   lleva cada turno **EQUIPO DEL NEGOCIO** (nombres de los empleados activos, `HTTP · Equipo`
