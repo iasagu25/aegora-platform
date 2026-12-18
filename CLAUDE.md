@@ -670,7 +670,11 @@ mismo motivo por el que no se le manda el teléfono del cliente).
   «Documentos del cliente» dentro de cada nota). Cada fila lleva un botón **Descargar**
   (campo `descargar`, display `field-actions`): un enlace RELATIVO `/assets/<id>?download`
   que pone un trigger (`directus/sql/documentos-descargar.sql`), así que se abre con la
-  sesión del panel y no necesita el dominio del tenant. n8n tiene `delete` sobre ella y sobre
+  sesión del panel y no necesita el dominio del tenant. Dentro de la nota, «Documentos del
+  cliente» es una tabla (`list-o2m` con `layout: table`) con el mismo botón.
+- **Rezagados**: una foto de un álbum que llega cuando la tanda ya se avisó (hace < 3 min)
+  no despierta a Lucía otra vez (salía una segunda confirmación y una nota vacía): va a la
+  nota de la tanda anterior. Solo si trae texto se le pasa. n8n tiene `delete` sobre ella y sobre
   `directus_files` solo para la limpieza.
 - En webchat no se pueden adjuntar archivos: Lucía dice que lo manden por WhatsApp o por
   correo. Por teléfono, que lo manden por WhatsApp.

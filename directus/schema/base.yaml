@@ -11072,8 +11072,14 @@ fields:
       note: Lo que el cliente mandó por WhatsApp con esta nota. Se borra a los 60 días.
       options:
         template: '{{nombre}}'
+        layout: table
+        fields:
+        - nombre
+        - created_at
+        - descargar
         enableCreate: false
         enableSelect: false
+        enableLink: false
       readonly: true
       required: false
       searchable: false
