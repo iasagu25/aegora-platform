@@ -649,7 +649,7 @@ collections:
       versioning: false
     schema:
       name: bloqueos_externos
-  - collection: call_notes
+  - collection: documentos_recibidos
     meta:
       accountability: all
       archive_app_filter: true
