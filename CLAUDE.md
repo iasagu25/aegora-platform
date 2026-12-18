@@ -627,6 +627,13 @@ vacío. Trampa que ya está resuelta en `Code · Nombre del fichero`: OpenAI ded
 por la EXTENSIÓN y la URL de Meta no la trae, así que sin renombrar a `audio.ogg` contesta
 "Unrecognized file format" a una nota de voz válida.
 
+**Documentos, fotos y vídeos de WhatsApp (18/dic/2026, en prueba en `dev`)** entran a Lucía
+como mensaje con 📎 delante («📎 [Ha enviado un documento: factura.pdf] pie») en vez del
+aviso de "solo leo texto". No los abre: la sección DOCUMENTOS Y FOTOS del prompt le dice que
+por el chat no se recibe documentación y que diga por dónde se manda (`consultar_info`).
+Por teléfono, lo mismo (regla 5 del prompt de voz). Ubicaciones, stickers y contactos siguen
+con el aviso.
+
 **Insertar un nodo en una cadena cambia `$json` para todo lo que va detrás**, y el fallo
 sale lejos del cambio. Pasó **cuatro veces el 21/sep/2026**: el gestor de memoria delante
 de `Salida relevo humano`, el guardado de mensajes delante de `Salida Entry`, la consulta
