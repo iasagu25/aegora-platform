@@ -82,7 +82,7 @@
                 "operation": "true",
                 "singleValue": true
               },
-              "leftValue": "={{ String($json.documentos_email || '').includes('@') && String($json.ids || '').length > 0 }}",
+              "leftValue": "={{ String($json.documentos_email || '').includes('@') }}",
               "rightValue": ""
             }
           ]
@@ -165,7 +165,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Se adjuntan los archivos hasta ~18 MB en total (en base64 son ~24, y Gmail admite 35 por\n// mensaje). Lo que no quepa va como enlace al panel. Un item por archivo a adjuntar; si no\n// hay ninguno, uno solo con _ninguno para que el correo salga igual.\nconst r = $('HTTP · Documentos').first().json ?? {};\nif (!(r.statusCode >= 200 && r.statusCode < 300)) {\n  throw new Error(`No se pudieron leer los documentos (${r.statusCode}): ${JSON.stringify(r.body || {}).slice(0, 200)}`);\n}\nconst docs = ((r.body && r.body.data) || []).filter((d) => d.archivo && d.archivo.id);\nconst LIMITE = 18 * 1024 * 1024;\nlet total = 0;\nconst adjuntar = [];\nfor (const d of docs) {\n  const tam = Number(d.archivo.filesize || 0);\n  if (total + tam <= LIMITE) { total += tam; adjuntar.push(d); }\n}\nif (!adjuntar.length) return [{ json: { _ninguno: true } }];\nreturn adjuntar.map((d) => ({ json: { doc_id: d.id, archivo_id: d.archivo.id,\n  fichero: d.archivo.filename_download || d.nombre || 'archivo', mime: d.archivo.type || 'application/octet-stream' } }));"
+        "jsCode": "// Se adjuntan los archivos hasta ~18 MB en total (en base64 son ~24, y Gmail admite 35 por\n// mensaje). Lo que no quepa va como enlace al panel. Un item por archivo a adjuntar; si no\n// hay ninguno, uno solo con _ninguno para que el correo salga igual.\nconst r = $('HTTP · Documentos').first().json ?? {};\nif (!(r.statusCode >= 200 && r.statusCode < 300)) {\n  throw new Error(`No se pudieron leer los documentos (${r.statusCode}): ${JSON.stringify(r.body || {}).slice(0, 200)}`);\n}\nconst todos = (r.body && r.body.data) || [];\n// Sin documentos no hay copia que mandar, y eso no es normal: que se vea en rojo.\nif (!todos.length) throw new Error(`No hay documentos para la copia (ids: ${$('Documentos guardados').first().json.ids || 'ninguno'})`);\nconst docs = todos.filter((d) => d.archivo && d.archivo.id);\nconst LIMITE = 18 * 1024 * 1024;\nlet total = 0;\nconst adjuntar = [];\nfor (const d of docs) {\n  const tam = Number(d.archivo.filesize || 0);\n  if (total + tam <= LIMITE) { total += tam; adjuntar.push(d); }\n}\nif (!adjuntar.length) return [{ json: { _ninguno: true } }];\nreturn adjuntar.map((d) => ({ json: { doc_id: d.id, archivo_id: d.archivo.id,\n  fichero: d.archivo.filename_download || d.nombre || 'archivo', mime: d.archivo.type || 'application/octet-stream' } }));"
       },
       "id": "dcc-06",
       "name": "Code · Qué adjuntar",
