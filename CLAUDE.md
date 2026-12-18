@@ -647,7 +647,10 @@ mismo motivo por el que no se le manda el teléfono del cliente).
   ven y callan. Avisa la del archivo que terminó el último. `wamid` es único: un reintento
   de Meta choca al registrar y se para.
 - Acuse de Lucía: «se lo paso a Arturo» solo si la nota quedó asignada a él; si no, «se lo
-  envío al equipo».
+  envío al equipo». Para saber que «pásaselo a Juan» habla de alguien de la casa, el prompt
+  lleva cada turno **EQUIPO DEL NEGOCIO** (nombres de los empleados activos, `HTTP · Equipo`
+  del Core v2). Sin eso, con un cliente que se llamaba como un empleado, Lucía entendía que
+  había que mandarle el documento al propio cliente.
 - Con el hilo en `humano` o en silencio, se guarda y se anota en la bandeja (Entry), pero
   Lucía no contesta ni deja nota; la copia por correo sale igual.
 - **Copia por correo** a `DOCUMENTOS_EMAIL` (`AJUSTES_TENANT`, vacío = sin copia), con los
