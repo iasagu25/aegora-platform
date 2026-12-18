@@ -747,6 +747,7 @@ const fieldTranslations = {
   documentos_recibidos: {
     id: 'ID',
     archivo: 'Archivo',
+    descargar: 'Descargar',
     nombre: 'Nombre',
     contact_id: 'Contacto',
     tarea_id: 'Nota',

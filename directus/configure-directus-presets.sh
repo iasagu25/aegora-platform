@@ -240,7 +240,7 @@ const presets = [
     layout: 'tabular',
     layout_query: {
       tabular: {
-        fields: ['created_at', 'contact_id', 'telefono', 'nombre', 'archivo', 'tarea_id'],
+        fields: ['created_at', 'contact_id', 'telefono', 'nombre', 'descargar', 'tarea_id'],
         sort: ['-created_at'],
       },
     },

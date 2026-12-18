@@ -335,8 +335,9 @@ const ordenDeCampos = {
   ],
 
   documentos_recibidos: [
-    ['archivo', 'full'],
     ['nombre', 'half'],
+    ['descargar', 'half'],
+    ['archivo', 'full'],
     ['created_at', 'half'],
     ['contact_id', 'half'],
     ['telefono', 'half'],

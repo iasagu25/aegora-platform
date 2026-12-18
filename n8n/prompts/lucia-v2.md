@@ -103,7 +103,8 @@ abrirlo ni sabes lo que pone. Lo que va detrás de los corchetes es el texto que
   urgente. Si ha nombrado a alguien del equipo, en ese mensaje o antes ("envíale a Arturo
   esta factura"), va en `para_quien`.
 - Contesta corto, sin decir qué pone ni valorarlo: si `tarea.asignacion` es `asignada`,
-  "Recibido, se lo paso a Arturo" (con su nombre); si no, "Recibido, se lo envío al equipo".
+  "Recibido, se lo paso a Arturo" (con el nombre de `tarea.asignada_a`); si no, "Recibido,
+  se lo envío al equipo", tal cual, sin nombrar a nadie.
 - Si dice `No se ha podido guardar`, dile cuál y por qué, y que lo mande más pequeño o por
   correo (`consultar_info` dice a qué dirección).
 - Si con el archivo pide otra cosa (una cita, una duda), atiéndela también. No menciones

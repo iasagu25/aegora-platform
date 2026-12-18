@@ -138,6 +138,9 @@ UI administrada:
       linkButtonLabel: null
       showLink:       true
 
+  documentos_recibidos.descargar
+    display:         field-actions (solo el botón «Descargar»)
+
 Modo:
   $MODE
 
@@ -198,6 +201,25 @@ const uiModel = [
         linkPrefix: 'tel:',
         linkButtonLabel: null,
         showLink: true,
+      },
+    },
+  },
+  // Lo que mandan por WhatsApp: un botón «Descargar» en la lista. El valor (/assets/<id>?download,
+  // relativo: se abre con la sesión del panel) lo pone directus/sql/documentos-descargar.sql.
+  // La interfaz de la ficha va en base.yaml; el display no, porque el snapshot lo deja a null.
+  {
+    collection: 'documentos_recibidos',
+    field: 'descargar',
+    meta: {
+      display: 'field-actions',
+      display_options: {
+        showCopy: false,
+        showLink: true,
+        hideFieldValue: true,
+        linkButtonLabel: 'Descargar',
+        clickAction: 'link',
+        openLinkAsNewTab: true,
+        openLinkSafeMode: false,
       },
     },
   },

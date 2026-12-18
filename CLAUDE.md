@@ -658,7 +658,10 @@ mismo motivo por el que no se le manda el teléfono del cliente).
 - **Se borran a los 60 días** (`DOCUMENTOS · Limpieza`, cada noche a las 4:30): filas y
   archivos. Siguen en los backups de restic lo que dure su retención.
 - El gestor solo lee `documentos_recibidos` (menú «Documentos recibidos» y la lista
-  «Documentos del cliente» dentro de cada nota). n8n tiene `delete` sobre ella y sobre
+  «Documentos del cliente» dentro de cada nota). Cada fila lleva un botón **Descargar**
+  (campo `descargar`, display `field-actions`): un enlace RELATIVO `/assets/<id>?download`
+  que pone un trigger (`directus/sql/documentos-descargar.sql`), así que se abre con la
+  sesión del panel y no necesita el dominio del tenant. n8n tiene `delete` sobre ella y sobre
   `directus_files` solo para la limpieza.
 - En webchat no se pueden adjuntar archivos: Lucía dice que lo manden por WhatsApp o por
   correo. Por teléfono, que lo manden por WhatsApp.
