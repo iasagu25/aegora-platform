@@ -11007,7 +11007,7 @@ fields:
       numeric_precision: null
       numeric_scale: null
       is_nullable: false
-      is_unique: true
+      is_unique: false
       is_indexed: false
       is_primary_key: false
       is_generated: false
