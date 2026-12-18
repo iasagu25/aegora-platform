@@ -365,11 +365,29 @@ function getDifferences(field, target) {
   return differences;
 }
 
+// En el PLAN, un campo que trae este mismo release aún no existe: Directus contesta 403
+// (también al admin) y el esquema lo crea antes de que este script corra con --apply.
+// Solo en dry-run se acepta; aplicando, que falte es un error de verdad.
+async function campoExiste(collection, field) {
+  const { response } = await rawRequest(
+    'GET',
+    `/fields/${encodeURIComponent(collection)}/${encodeURIComponent(field)}`
+  );
+  return response.ok;
+}
+
 async function configureField(target) {
   const {
     collection,
     field,
   } = target;
+
+  if (!APPLY && !(await campoExiste(collection, field))) {
+    console.log('');
+    console.log(`${collection}.${field}`);
+    console.log('  Estado: aún no existe (lo crea el esquema); se configura al aplicar');
+    return true;
+  }
 
   const current = await getField(
     collection,
