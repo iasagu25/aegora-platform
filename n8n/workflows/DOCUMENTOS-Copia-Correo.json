@@ -1,0 +1,457 @@
+{
+  "id": "aegoraDocumentosCopia",
+  "name": "DOCUMENTOS · Copia por correo",
+  "nodes": [
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "ids"
+            },
+            {
+              "name": "session_key"
+            },
+            {
+              "name": "telefono"
+            }
+          ]
+        }
+      },
+      "id": "dcc-01",
+      "name": "Documentos guardados",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -900,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": true,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c1",
+              "name": "documentos_email",
+              "type": "string",
+              "value": "__DOCUMENTOS_EMAIL__"
+            },
+            {
+              "id": "c2",
+              "name": "directus_base_url",
+              "type": "string",
+              "value": "__DIRECTUS_BASE_URL__"
+            },
+            {
+              "id": "c3",
+              "name": "webhook_publico",
+              "type": "string",
+              "value": "__WEBHOOK_PUBLIC_URL__"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "dcc-02",
+      "name": "Config (editar por tenant)",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -680,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "dcc-3-c",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "leftValue": "={{ String($json.documentos_email || '').includes('@') && String($json.ids || '').length > 0 }}",
+              "rightValue": ""
+            }
+          ]
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "dcc-03",
+      "name": "¿Activado?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -460,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Config (editar por tenant)').first().json.directus_base_url }}/items/documentos_recibidos",
+        "sendQuery": true,
+        "specifyQuery": "json",
+        "jsonQuery": "={{ JSON.stringify({ filter: JSON.stringify({ id: { _in: String($('Documentos guardados').first().json.ids || '').split(',').filter(Boolean) } }), fields: 'id,nombre,tipo,pie,created_at,archivo.id,archivo.filesize,archivo.type,archivo.filename_download', sort: 'created_at', limit: 50 }) }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "fullResponse": true
+            }
+          }
+        }
+      },
+      "id": "dcc-04",
+      "name": "HTTP · Documentos",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -240,
+        -100
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "__CRED_DIRECTUS__",
+          "name": "Directus"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Config (editar por tenant)').first().json.directus_base_url }}/items/conversation_sessions",
+        "sendQuery": true,
+        "specifyQuery": "json",
+        "jsonQuery": "={{ JSON.stringify({ 'filter[session_key][_eq]': $('Documentos guardados').first().json.session_key, fields: 'contact_id.first_name,contact_id.last_name,contact_id.company', limit: 1 }) }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "fullResponse": true
+            }
+          }
+        }
+      },
+      "id": "dcc-05",
+      "name": "HTTP · Quién es",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -20,
+        -100
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "__CRED_DIRECTUS__",
+          "name": "Directus"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Se adjuntan los archivos hasta ~18 MB en total (en base64 son ~24, y Gmail admite 35 por\n// mensaje). Lo que no quepa va como enlace al panel. Un item por archivo a adjuntar; si no\n// hay ninguno, uno solo con _ninguno para que el correo salga igual.\nconst r = $('HTTP · Documentos').first().json ?? {};\nif (!(r.statusCode >= 200 && r.statusCode < 300)) {\n  throw new Error(`No se pudieron leer los documentos (${r.statusCode}): ${JSON.stringify(r.body || {}).slice(0, 200)}`);\n}\nconst docs = ((r.body && r.body.data) || []).filter((d) => d.archivo && d.archivo.id);\nconst LIMITE = 18 * 1024 * 1024;\nlet total = 0;\nconst adjuntar = [];\nfor (const d of docs) {\n  const tam = Number(d.archivo.filesize || 0);\n  if (total + tam <= LIMITE) { total += tam; adjuntar.push(d); }\n}\nif (!adjuntar.length) return [{ json: { _ninguno: true } }];\nreturn adjuntar.map((d) => ({ json: { doc_id: d.id, archivo_id: d.archivo.id,\n  fichero: d.archivo.filename_download || d.nombre || 'archivo', mime: d.archivo.type || 'application/octet-stream' } }));"
+      },
+      "id": "dcc-06",
+      "name": "Code · Qué adjuntar",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        200,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "dcc-7-c",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "leftValue": "={{ $json._ninguno !== true }}",
+              "rightValue": ""
+            }
+          ]
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "dcc-07",
+      "name": "¿Hay que adjuntar?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        420,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Config (editar por tenant)').first().json.directus_base_url }}/assets/{{ $json.archivo_id }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file",
+              "outputPropertyName": "data"
+            }
+          }
+        }
+      },
+      "id": "dcc-08",
+      "name": "HTTP · Descargar del panel",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        640,
+        -200
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "__CRED_DIRECTUS__",
+          "name": "Directus"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "binaryToPropery",
+        "binaryPropertyName": "data",
+        "destinationKey": "b64",
+        "options": {}
+      },
+      "id": "dcc-09",
+      "name": "Base64 del archivo",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1,
+      "position": [
+        860,
+        -200
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Copia por correo de lo que el cliente ha mandado por WhatsApp, con los archivos adjuntos.\n// Sale de la cuenta de la credencial `Gmail` a DOCUMENTOS_EMAIL. El teléfono sí va: es el\n// correo del negocio, no el WhatsApp personal de un empleado.\nconst cfg = $('Config (editar por tenant)').first().json;\nconst ent = $('Documentos guardados').first().json;\nconst txt = (v) => (v === undefined || v === null ? '' : String(v).trim());\nconst cab = (v) => txt(v).replace(/[\\r\\n]+/g, ' ');\nconst correoValido = (v) => /^[^\\s@<>,;\"]+@[^\\s@<>,;\"]+\\.[^\\s@<>,;\"]{2,}$/.test(v);\nconst destinos = txt(cfg.documentos_email).split(',').map((s) => s.trim()).filter(correoValido);\nif (!destinos.length) throw new Error('DOCUMENTOS_EMAIL no tiene ningún correo válido: ' + cfg.documentos_email);\n\nconst docs = (($('HTTP · Documentos').first().json.body || {}).data) || [];\nconst ses = $('HTTP · Quién es').first().json ?? {};\nconst c = (((ses.body || {}).data || [])[0] || {}).contact_id || {};\nconst nombre = [txt(c.first_name), txt(c.last_name)].filter(Boolean).join(' ');\nconst quien = [nombre, txt(c.company)].filter(Boolean).join(', ') || txt(ent.telefono) || 'Un cliente';\n\n// Los adjuntos: los items que traen b64, emparejados por posición con lo que se pidió.\nconst pedidos = $('Code · Qué adjuntar').all().map((i) => i.json).filter((j) => !j._ninguno);\nconst entrada = $input.all();\nconst adjuntos = [];\nentrada.forEach((it, k) => {\n  const b64 = it.json && it.json.b64;\n  if (b64 && pedidos[k]) adjuntos.push({ ...pedidos[k], b64 });\n});\nconst adjuntados = new Set(adjuntos.map((a) => a.doc_id));\n\nconst publico = txt(cfg.webhook_publico);\nconst panel = /^https:\\/\\/lucia\\./.test(publico) ? publico.replace('https://lucia.', 'https://panel.') : '';\nconst enlace = (id) => panel ? `${panel}/admin/content/documentos_recibidos/${id}` : '';\nconst pies = docs.map((d) => txt(d.pie)).filter(Boolean);\nconst lineas = [\n  `${quien} ha mandado por WhatsApp:`,\n  '',\n  ...docs.map((d) => `- ${d.nombre || 'Archivo'}${adjuntados.has(d.id) ? '' : ` (no cabe en el correo${enlace(d.id) ? ': ' + enlace(d.id) : ', está en el panel'})`}`),\n  ...(pies.length ? ['', 'Texto que lo acompañaba:', ...pies.map((p) => `«${p}»`)] : []),\n  '',\n  txt(ent.telefono) ? `Teléfono: ${txt(ent.telefono)}` : null,\n  panel ? `En el panel: ${panel}/admin/content/documentos_recibidos` : null,\n  '',\n  'Lucía le ha dicho que se lo pasa al equipo y deja la nota en el panel con los archivos.',\n  'Del panel se borran solos a los 60 días.',\n].filter((l) => l !== null);\n\nconst b64 = (s) => Buffer.from(s, 'utf8').toString('base64');\nconst palabra = (s) => `=?UTF-8?B?${b64(s)}?=`;\nconst lineas76 = (s) => (s.match(/.{1,76}/g) || ['']).join('\\r\\n');\nconst frontera = 'aegora-' + Date.now().toString(36) + Math.random().toString(36).slice(2);\nconst asunto = `Documentos por WhatsApp: ${cab(quien)}${docs.length > 1 ? ` (${docs.length})` : ''}`;\nconst partes = [\n  `--${frontera}`,\n  'Content-Type: text/plain; charset=UTF-8',\n  'Content-Transfer-Encoding: base64',\n  '',\n  lineas76(b64(lineas.join('\\r\\n'))),\n];\nfor (const a of adjuntos) {\n  const n = palabra(cab(a.fichero));\n  partes.push(`--${frontera}`,\n    `Content-Type: ${cab(a.mime)}; name=\"${n}\"`,\n    `Content-Disposition: attachment; filename=\"${n}\"`,\n    'Content-Transfer-Encoding: base64',\n    '',\n    lineas76(String(a.b64).replace(/\\s+/g, '')));\n}\npartes.push(`--${frontera}--`, '');\nconst mime = [\n  `To: ${destinos.join(', ')}`,\n  `Subject: ${palabra(asunto)}`,\n  'MIME-Version: 1.0',\n  `Content-Type: multipart/mixed; boundary=\"${frontera}\"`,\n  '',\n  partes.join('\\r\\n'),\n].join('\\r\\n');\nreturn [{ json: { mime, para: destinos, asunto, adjuntos: adjuntos.length, documentos: docs.length } }];"
+      },
+      "id": "dcc-10",
+      "name": "Code · Correo",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1080,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://gmail.googleapis.com/upload/gmail/v1/users/me/messages/send?uploadType=media",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleOAuth2Api",
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "message/rfc822",
+        "body": "={{ $json.mime }}",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "fullResponse": true
+            }
+          }
+        }
+      },
+      "id": "dcc-11",
+      "name": "HTTP · Gmail enviar",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1300,
+        -100
+      ],
+      "credentials": {
+        "googleOAuth2Api": {
+          "id": "__CRED_GMAIL__",
+          "name": "Gmail"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Una copia que no sale tiene que verse: la ejecución acaba en error, no en verde. Los\n// archivos siguen en el panel con su nota, así que no se pierde nada.\nconst r = $json ?? {};\nconst st = r.statusCode ?? 0;\nconst c = $('Code · Correo').first().json;\nif (st >= 200 && st < 300) return [{ json: { ok: true, id: (r.body && r.body.id) || null, para: c.para, adjuntos: c.adjuntos, documentos: c.documentos } }];\nconst b = r.body || {};\nthrow new Error(`Gmail rechazó la copia (${st}): ${(b.error && b.error.message) || JSON.stringify(b).slice(0, 300)}`);"
+      },
+      "id": "dcc-12",
+      "name": "Code · Resultado",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1520,
+        -100
+      ]
+    }
+  ],
+  "connections": {
+    "Documentos guardados": {
+      "main": [
+        [
+          {
+            "node": "Config (editar por tenant)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config (editar por tenant)": {
+      "main": [
+        [
+          {
+            "node": "¿Activado?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Activado?": {
+      "main": [
+        [
+          {
+            "node": "HTTP · Documentos",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "HTTP · Documentos": {
+      "main": [
+        [
+          {
+            "node": "HTTP · Quién es",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP · Quién es": {
+      "main": [
+        [
+          {
+            "node": "Code · Qué adjuntar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code · Qué adjuntar": {
+      "main": [
+        [
+          {
+            "node": "¿Hay que adjuntar?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Hay que adjuntar?": {
+      "main": [
+        [
+          {
+            "node": "HTTP · Descargar del panel",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Code · Correo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP · Descargar del panel": {
+      "main": [
+        [
+          {
+            "node": "Base64 del archivo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Base64 del archivo": {
+      "main": [
+        [
+          {
+            "node": "Code · Correo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code · Correo": {
+      "main": [
+        [
+          {
+            "node": "HTTP · Gmail enviar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP · Gmail enviar": {
+      "main": [
+        [
+          {
+            "node": "Code · Resultado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "all",
+    "timezone": "Europe/Madrid"
+  }
+}

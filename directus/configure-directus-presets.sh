@@ -234,6 +234,18 @@ const presets = [
     },
   },
 
+  // Lo que mandan por WhatsApp, lo último arriba, con quién lo mandó y su nota.
+  {
+    collection: 'documentos_recibidos',
+    layout: 'tabular',
+    layout_query: {
+      tabular: {
+        fields: ['created_at', 'contact_id', 'telefono', 'nombre', 'archivo', 'tarea_id'],
+        sort: ['-created_at'],
+      },
+    },
+  },
+
   // El Google Calendar de los empleados: primero de quién es y si funciona. El enlace al
   // final, que es largo y solo hace falta para mandárselo.
   {

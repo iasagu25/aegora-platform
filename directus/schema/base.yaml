@@ -649,6 +649,33 @@ collections:
       versioning: false
     schema:
       name: bloqueos_externos
+  - collection: call_notes
+    meta:
+      accountability: all
+      archive_app_filter: true
+      archive_field: null
+      archive_value: null
+      autosave_revision_interval: null
+      collapse: open
+      collection: documentos_recibidos
+      color: null
+      display_template: '{{nombre}} · {{created_at}}'
+      group: null
+      hidden: false
+      icon: attach_file
+      item_duplication_fields: null
+      note: Lo que los clientes mandan por WhatsApp (documentos, fotos, vídeos). Se guarda el
+        archivo y la nota a la que va; se borra solo a los 60 días.
+      preview_url: null
+      singleton: false
+      sort: 21
+      sort_field: null
+      status: active
+      translations: null
+      unarchive_value: null
+      versioning: false
+    schema:
+      name: documentos_recibidos
 fields:
   - collection: appointment_resources
     field: id
@@ -10409,6 +10436,654 @@ fields:
       has_auto_increment: false
       foreign_key_table: appointments
       foreign_key_column: id
+  - collection: documentos_recibidos
+    field: id
+    type: uuid
+    meta:
+      collection: documentos_recibidos
+      conditions: null
+      display: null
+      display_options: null
+      field: id
+      group: null
+      hidden: true
+      interface: input
+      note: null
+      options: null
+      readonly: true
+      required: false
+      searchable: true
+      sort: 12
+      special:
+      - uuid
+      translations: null
+      validation: null
+      validation_message: null
+      width: full
+    schema:
+      name: id
+      table: documentos_recibidos
+      data_type: uuid
+      default_value: null
+      max_length: null
+      numeric_precision: null
+      numeric_scale: null
+      is_nullable: false
+      is_unique: true
+      is_indexed: false
+      is_primary_key: true
+      is_generated: false
+      generation_expression: null
+      has_auto_increment: false
+      foreign_key_table: null
+      foreign_key_column: null
+  - collection: documentos_recibidos
+    field: archivo
+    type: uuid
+    meta:
+      collection: documentos_recibidos
+      conditions: null
+      display: file
+      display_options: null
+      field: archivo
+      group: null
+      hidden: false
+      interface: file
+      note: El archivo, en la biblioteca de archivos del panel.
+      options: null
+      readonly: true
+      required: false
+      searchable: true
+      sort: 1
+      special:
+      - file
+      translations: null
+      validation: null
+      validation_message: null
+      width: full
+    schema:
+      name: archivo
+      table: documentos_recibidos
+      data_type: uuid
+      default_value: null
+      max_length: null
+      numeric_precision: null
+      numeric_scale: null
+      is_nullable: true
+      is_unique: false
+      is_indexed: false
+      is_primary_key: false
+      is_generated: false
+      generation_expression: null
+      has_auto_increment: false
+      foreign_key_table: directus_files
+      foreign_key_column: id
+  - collection: documentos_recibidos
+    field: contact_id
+    type: uuid
+    meta:
+      collection: documentos_recibidos
+      conditions: null
+      display: null
+      display_options: null
+      field: contact_id
+      group: null
+      hidden: false
+      interface: select-dropdown-m2o
+      note: Quién lo mandó, si se sabe. Lo rellena la nota al crearse.
+      options: null
+      readonly: true
+      required: false
+      searchable: true
+      sort: 3
+      special:
+      - m2o
+      translations: null
+      validation: null
+      validation_message: null
+      width: full
+    schema:
+      name: contact_id
+      table: documentos_recibidos
+      data_type: uuid
+      default_value: null
+      max_length: null
+      numeric_precision: null
+      numeric_scale: null
+      is_nullable: true
+      is_unique: false
+      is_indexed: true
+      is_primary_key: false
+      is_generated: false
+      generation_expression: null
+      has_auto_increment: false
+      foreign_key_table: contacts
+      foreign_key_column: id
+  - collection: documentos_recibidos
+    field: tarea_id
+    type: uuid
+    meta:
+      collection: documentos_recibidos
+      conditions: null
+      display: null
+      display_options: null
+      field: tarea_id
+      group: null
+      hidden: false
+      interface: select-dropdown-m2o
+      note: La nota que se dejó para el equipo con este archivo (la crea Lucía).
+      options: null
+      readonly: true
+      required: false
+      searchable: true
+      sort: 4
+      special:
+      - m2o
+      translations: null
+      validation: null
+      validation_message: null
+      width: full
+    schema:
+      name: tarea_id
+      table: documentos_recibidos
+      data_type: uuid
+      default_value: null
+      max_length: null
+      numeric_precision: null
+      numeric_scale: null
+      is_nullable: true
+      is_unique: false
+      is_indexed: true
+      is_primary_key: false
+      is_generated: false
+      generation_expression: null
+      has_auto_increment: false
+      foreign_key_table: tasks
+      foreign_key_column: id
+  - collection: documentos_recibidos
+    field: nombre
+    type: string
+    meta:
+      collection: documentos_recibidos
+      conditions: null
+      display: null
+      display_options: null
+      field: nombre
+      group: null
+      hidden: false
+      interface: input
+      note: Nombre del documento, o «Foto»/«Vídeo».
+      options: null
+      readonly: true
+      required: false
+      searchable: true
+      sort: 2
+      special: null
+      translations: null
+      validation: null
+      validation_message: null
+      width: full
+    schema:
+      name: nombre
+      table: documentos_recibidos
+      data_type: character varying
+      default_value: null
+      max_length: 255
+      numeric_precision: null
+      numeric_scale: null
+      is_nullable: true
+      is_unique: false
+      is_indexed: false
+      is_primary_key: false
+      is_generated: false
+      generation_expression: null
+      has_auto_increment: false
+      foreign_key_table: null
+      foreign_key_column: null
+  - collection: documentos_recibidos
+    field: pie
+    type: text
+    meta:
+      collection: documentos_recibidos
+      conditions: null
+      display: null
+      display_options: null
+      field: pie
+      group: null
+      hidden: false
+      interface: input-multiline
+      note: El texto que acompañaba al archivo en WhatsApp, si lo había.
+      options: null
+      readonly: true
+      required: false
+      searchable: true
+      sort: 5
+      special: null
+      translations: null
+      validation: null
+      validation_message: null
+      width: full
+    schema:
+      name: pie
+      table: documentos_recibidos
+      data_type: text
+      default_value: null
+      max_length: null
+      numeric_precision: null
+      numeric_scale: null
+      is_nullable: true
+      is_unique: false
+      is_indexed: false
+      is_primary_key: false
+      is_generated: false
+      generation_expression: null
+      has_auto_increment: false
+      foreign_key_table: null
+      foreign_key_column: null
+  - collection: documentos_recibidos
+    field: telefono
+    type: string
+    meta:
+      collection: documentos_recibidos
+      conditions: null
+      display: null
+      display_options: null
+      field: telefono
+      group: null
+      hidden: false
+      interface: input
+      note: El número desde el que llegó.
+      options: null
+      readonly: true
+      required: false
+      searchable: true
+      sort: 6
+      special: null
+      translations: null
+      validation: null
+      validation_message: null
+      width: full
+    schema:
+      name: telefono
+      table: documentos_recibidos
+      data_type: character varying
+      default_value: null
+      max_length: 255
+      numeric_precision: null
+      numeric_scale: null
+      is_nullable: true
+      is_unique: false
+      is_indexed: false
+      is_primary_key: false
+      is_generated: false
+      generation_expression: null
+      has_auto_increment: false
+      foreign_key_table: null
+      foreign_key_column: null
+  - collection: documentos_recibidos
+    field: tipo
+    type: string
+    meta:
+      collection: documentos_recibidos
+      conditions: null
+      display: labels
+      display_options: null
+      field: tipo
+      group: null
+      hidden: false
+      interface: select-dropdown
+      note: null
+      options:
+        choices:
+        - text: Documento
+          value: documento
+        - text: Foto
+          value: foto
+        - text: Vídeo
+          value: video
+      readonly: true
+      required: false
+      searchable: true
+      sort: 7
+      special: null
+      translations: null
+      validation: null
+      validation_message: null
+      width: full
+    schema:
+      name: tipo
+      table: documentos_recibidos
+      data_type: character varying
+      default_value: null
+      max_length: 255
+      numeric_precision: null
+      numeric_scale: null
+      is_nullable: true
+      is_unique: false
+      is_indexed: false
+      is_primary_key: false
+      is_generated: false
+      generation_expression: null
+      has_auto_increment: false
+      foreign_key_table: null
+      foreign_key_column: null
+  - collection: documentos_recibidos
+    field: estado
+    type: string
+    meta:
+      collection: documentos_recibidos
+      conditions: null
+      display: labels
+      display_options: null
+      field: estado
+      group: null
+      hidden: false
+      interface: select-dropdown
+      note: subiendo -> guardado, o fallido (con el motivo).
+      options:
+        choices:
+        - text: Subiendo
+          value: subiendo
+        - text: Guardado
+          value: guardado
+        - text: Fallido
+          value: fallido
+      readonly: true
+      required: false
+      searchable: true
+      sort: 8
+      special: null
+      translations: null
+      validation: null
+      validation_message: null
+      width: full
+    schema:
+      name: estado
+      table: documentos_recibidos
+      data_type: character varying
+      default_value: null
+      max_length: 255
+      numeric_precision: null
+      numeric_scale: null
+      is_nullable: true
+      is_unique: false
+      is_indexed: false
+      is_primary_key: false
+      is_generated: false
+      generation_expression: null
+      has_auto_increment: false
+      foreign_key_table: null
+      foreign_key_column: null
+  - collection: documentos_recibidos
+    field: motivo
+    type: string
+    meta:
+      collection: documentos_recibidos
+      conditions: null
+      display: null
+      display_options: null
+      field: motivo
+      group: null
+      hidden: true
+      interface: input
+      note: Por qué no se pudo guardar.
+      options: null
+      readonly: true
+      required: false
+      searchable: true
+      sort: 9
+      special: null
+      translations: null
+      validation: null
+      validation_message: null
+      width: full
+    schema:
+      name: motivo
+      table: documentos_recibidos
+      data_type: character varying
+      default_value: null
+      max_length: 255
+      numeric_precision: null
+      numeric_scale: null
+      is_nullable: true
+      is_unique: false
+      is_indexed: false
+      is_primary_key: false
+      is_generated: false
+      generation_expression: null
+      has_auto_increment: false
+      foreign_key_table: null
+      foreign_key_column: null
+  - collection: documentos_recibidos
+    field: session_key
+    type: string
+    meta:
+      collection: documentos_recibidos
+      conditions: null
+      display: null
+      display_options: null
+      field: session_key
+      group: null
+      hidden: true
+      interface: input
+      note: null
+      options: null
+      readonly: true
+      required: false
+      searchable: true
+      sort: 10
+      special: null
+      translations: null
+      validation: null
+      validation_message: null
+      width: full
+    schema:
+      name: session_key
+      table: documentos_recibidos
+      data_type: character varying
+      default_value: null
+      max_length: 255
+      numeric_precision: null
+      numeric_scale: null
+      is_nullable: true
+      is_unique: false
+      is_indexed: false
+      is_primary_key: false
+      is_generated: false
+      generation_expression: null
+      has_auto_increment: false
+      foreign_key_table: null
+      foreign_key_column: null
+  - collection: documentos_recibidos
+    field: wamid
+    type: string
+    meta:
+      collection: documentos_recibidos
+      conditions: null
+      display: null
+      display_options: null
+      field: wamid
+      group: null
+      hidden: true
+      interface: input
+      note: 'Id del mensaje de WhatsApp. ÚNICO: Meta reintenta el webhook.'
+      options: null
+      readonly: true
+      required: false
+      searchable: true
+      sort: 11
+      special: null
+      translations: null
+      validation: null
+      validation_message: null
+      width: full
+    schema:
+      name: wamid
+      table: documentos_recibidos
+      data_type: character varying
+      default_value: null
+      max_length: 255
+      numeric_precision: null
+      numeric_scale: null
+      is_nullable: true
+      is_unique: true
+      is_indexed: false
+      is_primary_key: false
+      is_generated: false
+      generation_expression: null
+      has_auto_increment: false
+      foreign_key_table: null
+      foreign_key_column: null
+  - collection: documentos_recibidos
+    field: listo_at
+    type: timestamp
+    meta:
+      collection: documentos_recibidos
+      conditions: null
+      display: null
+      display_options: null
+      field: listo_at
+      group: null
+      hidden: true
+      interface: datetime
+      note: Cuando terminó de guardarse (o falló). Decide quién avisa de la tanda.
+      options: null
+      readonly: true
+      required: false
+      searchable: true
+      sort: 13
+      special: null
+      translations: null
+      validation: null
+      validation_message: null
+      width: full
+    schema:
+      name: listo_at
+      table: documentos_recibidos
+      data_type: timestamp with time zone
+      default_value: null
+      max_length: null
+      numeric_precision: null
+      numeric_scale: null
+      is_nullable: true
+      is_unique: false
+      is_indexed: false
+      is_primary_key: false
+      is_generated: false
+      generation_expression: null
+      has_auto_increment: false
+      foreign_key_table: null
+      foreign_key_column: null
+  - collection: documentos_recibidos
+    field: procesado
+    type: boolean
+    meta:
+      collection: documentos_recibidos
+      conditions: null
+      display: null
+      display_options: null
+      field: procesado
+      group: null
+      hidden: true
+      interface: boolean
+      note: La tanda ya se pasó a Lucía y salió la copia por correo.
+      options: null
+      readonly: true
+      required: false
+      searchable: true
+      sort: 14
+      special:
+      - cast-boolean
+      translations: null
+      validation: null
+      validation_message: null
+      width: full
+    schema:
+      name: procesado
+      table: documentos_recibidos
+      data_type: boolean
+      default_value: false
+      max_length: null
+      numeric_precision: null
+      numeric_scale: null
+      is_nullable: false
+      is_unique: true
+      is_indexed: false
+      is_primary_key: false
+      is_generated: false
+      generation_expression: null
+      has_auto_increment: false
+      foreign_key_table: null
+      foreign_key_column: null
+  - collection: documentos_recibidos
+    field: created_at
+    type: timestamp
+    meta:
+      collection: documentos_recibidos
+      conditions: null
+      display: null
+      display_options: null
+      field: created_at
+      group: null
+      hidden: false
+      interface: datetime
+      note: null
+      options: null
+      readonly: true
+      required: false
+      searchable: true
+      sort: 15
+      special:
+      - date-created
+      translations: null
+      validation: null
+      validation_message: null
+      width: full
+    schema:
+      name: created_at
+      table: documentos_recibidos
+      data_type: timestamp with time zone
+      default_value: null
+      max_length: null
+      numeric_precision: null
+      numeric_scale: null
+      is_nullable: true
+      is_unique: false
+      is_indexed: false
+      is_primary_key: false
+      is_generated: false
+      generation_expression: null
+      has_auto_increment: false
+      foreign_key_table: null
+      foreign_key_column: null
+  - collection: tasks
+    field: documentos
+    type: alias
+    meta:
+      collection: tasks
+      conditions: null
+      display: related-values
+      display_options:
+        template: '{{nombre}}'
+      field: documentos
+      group: null
+      hidden: false
+      interface: list-o2m
+      note: Lo que el cliente mandó por WhatsApp con esta nota. Se borra a los 60 días.
+      options:
+        template: '{{nombre}}'
+        enableCreate: false
+        enableSelect: false
+      readonly: true
+      required: false
+      searchable: false
+      sort: 50
+      special:
+      - o2m
+      translations: null
+      validation: null
+      validation_message: null
+      width: full
 systemFields:
   - collection: directus_activity
     field: timestamp
@@ -11024,5 +11699,68 @@ relations:
       foreign_key_table: appointments
       foreign_key_column: id
       constraint_name: tasks_cita_id_foreign
+      on_update: NO ACTION
+      on_delete: SET NULL
+  - collection: documentos_recibidos
+    field: archivo
+    related_collection: directus_files
+    meta:
+      junction_field: null
+      many_collection: documentos_recibidos
+      many_field: archivo
+      one_allowed_collections: null
+      one_collection: directus_files
+      one_collection_field: null
+      one_deselect_action: nullify
+      one_field: null
+      sort_field: null
+    schema:
+      table: documentos_recibidos
+      column: archivo
+      foreign_key_table: directus_files
+      foreign_key_column: id
+      constraint_name: documentos_recibidos_archivo_foreign
+      on_update: NO ACTION
+      on_delete: CASCADE
+  - collection: documentos_recibidos
+    field: contact_id
+    related_collection: contacts
+    meta:
+      junction_field: null
+      many_collection: documentos_recibidos
+      many_field: contact_id
+      one_allowed_collections: null
+      one_collection: contacts
+      one_collection_field: null
+      one_deselect_action: nullify
+      one_field: null
+      sort_field: null
+    schema:
+      table: documentos_recibidos
+      column: contact_id
+      foreign_key_table: contacts
+      foreign_key_column: id
+      constraint_name: documentos_recibidos_contact_id_foreign
+      on_update: NO ACTION
+      on_delete: SET NULL
+  - collection: documentos_recibidos
+    field: tarea_id
+    related_collection: tasks
+    meta:
+      junction_field: null
+      many_collection: documentos_recibidos
+      many_field: tarea_id
+      one_allowed_collections: null
+      one_collection: tasks
+      one_collection_field: null
+      one_deselect_action: nullify
+      one_field: documentos
+      sort_field: null
+    schema:
+      table: documentos_recibidos
+      column: tarea_id
+      foreign_key_table: tasks
+      foreign_key_column: id
+      constraint_name: documentos_recibidos_tarea_id_foreign
       on_update: NO ACTION
       on_delete: SET NULL

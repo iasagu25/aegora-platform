@@ -345,6 +345,9 @@ Permissions:
   calendar_sync          create / read / update   (qué evento de Outlook es cada cita)
   conexiones_google      read / update            (permiso de Google de cada empleado)
   bloqueos_externos      create / read / delete   (lo ocupado de su Google Calendar)
+  documentos_recibidos   create / read / update / delete   (lo que mandan por WhatsApp;
+                                          delete = la limpieza de los 60 días)
+  directus_files         create / read / delete   (el archivo de cada documento)
 
   solo lectura (config de booking, KB y personal):
   services · resources · service_resources · availability_rules
@@ -353,7 +356,8 @@ Permissions:
 
 Not granted:
   delete (salvo conversation_sessions, que lo purga SESSION · Cleanup, y
-          bloqueos_externos, que se reemplaza en cada lectura)
+          bloqueos_externos, que se reemplaza en cada lectura, y los documentos
+          recibidos y sus archivos, que se borran a los 60 días)
   share
   admin access
   Data Studio access
@@ -492,6 +496,11 @@ const permissionModel = {
   // Lo ocupado del calendario de Google: se reemplaza en cada lectura, así que aquí
   // sí hace falta delete -- un evento que el empleado borra deja de bloquear.
   bloqueos_externos: ['create', 'read', 'delete'],
+  // Lo que los clientes mandan por WhatsApp (WHATSAPP · Adjunto): la fila y su archivo.
+  // update = marcar guardado/fallido, la tanda procesada y la nota a la que va (la pone
+  // LUCÍA · TOOL · Tarea). delete, en los dos, lo usa DOCUMENTOS · Limpieza a los 60 días.
+  documentos_recibidos: ['create', 'read', 'update', 'delete'],
+  directus_files: ['create', 'read', 'delete'],
 };
 
 async function rawRequest(method, path, body = undefined, token = adminToken) {

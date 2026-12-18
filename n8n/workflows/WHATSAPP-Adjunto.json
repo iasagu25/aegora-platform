@@ -1,0 +1,836 @@
+{
+  "id": "aegoraWhatsappAdjunto",
+  "name": "WHATSAPP · Adjunto",
+  "nodes": [
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "media_id"
+            },
+            {
+              "name": "mime_type"
+            },
+            {
+              "name": "filename"
+            },
+            {
+              "name": "caption"
+            },
+            {
+              "name": "tipo"
+            },
+            {
+              "name": "from"
+            },
+            {
+              "name": "wamid"
+            },
+            {
+              "name": "graph_version"
+            },
+            {
+              "name": "session_key"
+            }
+          ]
+        }
+      },
+      "id": "wad-01",
+      "name": "Adjunto recibido",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -1400,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": true,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "d1",
+              "name": "directus_base_url",
+              "type": "string",
+              "value": "__DIRECTUS_BASE_URL__"
+            },
+            {
+              "id": "d2",
+              "name": "max_mb",
+              "type": "number",
+              "value": 20
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "wad-02",
+      "name": "Config (editar por tenant)",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -1180,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Un documento, foto o vídeo que un cliente manda por WhatsApp. Aquí se guarda (fila en\n// `documentos_recibidos` + archivo en el panel) y, cuando acaba la tanda, se le pasa a Lucía\n// UN mensaje con todo lo recibido. Lucía deja la nota (anotar_tarea), que engancha los\n// archivos; la copia por correo sale aparte (DOCUMENTOS · Copia por correo).\nconst i = $json ?? {};\nconst t = (v) => (v === undefined || v === null ? '' : String(v).trim());\nconst TIPOS = { document: 'documento', image: 'foto', video: 'video' };\nconst tipo = TIPOS[t(i.tipo)] || 'documento';\nconst mime = t(i.mime_type).split(';')[0].trim() || 'application/octet-stream';\nconst EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'video/mp4': 'mp4',\n              'video/3gpp': '3gp', 'application/pdf': 'pdf' };\nconst fecha = DateTime.now().setZone('Europe/Madrid').toFormat('yyyyMMdd-HHmmss');\nconst fichero = t(i.filename).slice(0, 150)\n  || `${tipo === 'video' ? 'video' : (tipo === 'foto' ? 'foto' : 'documento')}-${fecha}.${EXT[mime] || 'bin'}`;\nconst nombre = t(i.filename).slice(0, 150) || (tipo === 'video' ? 'Vídeo' : (tipo === 'foto' ? 'Foto' : 'Documento'));\nconst from = t(i.from).replace(/\\D/g, '');\nreturn [{ json: {\n  media_id: t(i.media_id), mime, fichero, nombre, tipo,\n  pie: t(i.caption).slice(0, 2000),\n  telefono: from ? '+' + from : '',\n  session_key: t(i.session_key) || (from ? 'whatsapp:' + from : ''),\n  wamid: t(i.wamid),\n  graph_version: t(i.graph_version) || 'v21.0',\n  directus_base_url: $('Config (editar por tenant)').first().json.directus_base_url,\n  max_bytes: Number($('Config (editar por tenant)').first().json.max_mb || 20) * 1024 * 1024,\n} }];"
+      },
+      "id": "wad-03",
+      "name": "Code · Entrada",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -960,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.directus_base_url }}/items/documentos_recibidos",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ nombre: $json.nombre, tipo: $json.tipo, pie: $json.pie || null, telefono: $json.telefono || null, session_key: $json.session_key, wamid: $json.wamid || null, estado: 'subiendo' }) }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "fullResponse": true
+            }
+          }
+        }
+      },
+      "id": "wad-04",
+      "name": "HTTP · Registrar",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -740,
+        0
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "__CRED_DIRECTUS__",
+          "name": "Directus"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// La fila se crea ANTES de descargar: así, mientras un archivo grande sube, los demás de la\n// tanda saben que falta uno y no avisan a Lucía sin él. `wamid` es único: si Meta reintenta\n// el webhook, el segundo intento choca aquí y se para sin duplicar nada.\nconst r = $json ?? {};\nconst ok = r.statusCode >= 200 && r.statusCode < 300 && r.body && r.body.data && r.body.data.id;\nif (ok) return [{ json: { ...$('Code · Entrada').first().json, _id: r.body.data.id, seguir: true } }];\nconst txt = JSON.stringify(r.body || {}).slice(0, 300);\nconst duplicado = /RECORD_NOT_UNIQUE|unique/i.test(txt);\nif (!duplicado) throw new Error(`No se pudo registrar el documento (${r.statusCode}): ${txt}`);\nreturn [{ json: { seguir: false, motivo: 'duplicado' } }];"
+      },
+      "id": "wad-05",
+      "name": "Code · ¿Registrado?",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -520,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "wad-6-c",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "leftValue": "={{ $json.seguir === true }}",
+              "rightValue": ""
+            }
+          ]
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "wad-06",
+      "name": "¿Seguir?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -300,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "url": "=https://graph.facebook.com/{{ $json.graph_version }}/{{ $json.media_id }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "fullResponse": true
+            }
+          }
+        }
+      },
+      "id": "wad-07",
+      "name": "HTTP · Dónde está el archivo",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -80,
+        -100
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "__CRED_WHATSAPP__",
+          "name": "WhatsApp"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Meta da una URL temporal (unos minutos) y se descarga con el mismo token. WhatsApp deja\n// mandar documentos de hasta 100 MB; aquí se guardan hasta `max_mb` (n8n y el correo no\n// están para más). Lo que no se guarda queda `fallido` con el motivo y Lucía lo dice.\nconst e = $('Code · ¿Registrado?').first().json;\nconst r = $json ?? {};\nconst ok = r.statusCode >= 200 && r.statusCode < 300 && r.body && r.body.url;\nif (!ok) return [{ json: { ...e, descargar: false, motivo: 'meta_no_da_el_archivo',\n  detalle: `HTTP ${r.statusCode}: ${JSON.stringify(r.body).slice(0, 200)}` } }];\nconst tam = Number(r.body.file_size || 0);\nif (tam > e.max_bytes) return [{ json: { ...e, descargar: false, motivo: 'demasiado_grande', tam } }];\nreturn [{ json: { ...e, descargar: true, url: r.body.url, mime: r.body.mime_type || e.mime, tam } }];"
+      },
+      "id": "wad-08",
+      "name": "Code · ¿Se puede descargar?",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        140,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "wad-9-c",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "leftValue": "={{ $json.descargar === true }}",
+              "rightValue": ""
+            }
+          ]
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "wad-09",
+      "name": "¿Descargar?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        360,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.url }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file",
+              "outputPropertyName": "data"
+            }
+          }
+        },
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth"
+      },
+      "id": "wad-10",
+      "name": "HTTP · Descargar",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        580,
+        -200
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "__CRED_WHATSAPP__",
+          "name": "WhatsApp"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// El fichero se guarda con su nombre de verdad (o foto-<fecha>.jpg): es lo que se ve en el\n// panel y en el adjunto del correo.\nconst e = $('Code · ¿Se puede descargar?').first().json;\nconst items = $input.all();\nfor (const it of items) {\n  if (!it.binary || !it.binary.data) return [{ json: { _sin_binario: true } }];\n  it.binary.data.fileName = e.fichero;\n  it.binary.data.mimeType = String(e.mime || 'application/octet-stream').split(';')[0].trim();\n}\nreturn items;"
+      },
+      "id": "wad-11",
+      "name": "Code · Nombre del fichero",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        800,
+        -200
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Code · Entrada').first().json.directus_base_url }}/files",
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "title",
+              "value": "={{ $('Code · Entrada').first().json.nombre }} · {{ $('Code · Entrada').first().json.telefono }}"
+            },
+            {
+              "parameterType": "formBinaryData",
+              "name": "file",
+              "inputDataFieldName": "data"
+            }
+          ]
+        },
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "fullResponse": true
+            }
+          }
+        }
+      },
+      "id": "wad-12",
+      "name": "HTTP · Subir al panel",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1020,
+        -200
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "__CRED_DIRECTUS__",
+          "name": "Directus"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// El archivo ya está en el panel: se apunta en la fila. Si Directus no lo aceptó, la fila\n// queda `fallido` con el motivo, igual que un archivo que no se pudo descargar.\nconst e = $('Code · ¿Registrado?').first().json;\nconst r = $json ?? {};\nconst id = r.statusCode >= 200 && r.statusCode < 300 && r.body && r.body.data && r.body.data.id;\nconst ahora = new Date().toISOString();\nif (id) return [{ json: { _id: e._id, _patch: { archivo: id, estado: 'guardado', listo_at: ahora } } }];\nconst motivo = r._sin_binario ? 'descarga_fallida'\n  : `subida_fallida: HTTP ${r.statusCode} ${JSON.stringify(r.body || {}).slice(0, 180)}`;\nreturn [{ json: { _id: e._id, _patch: { estado: 'fallido', motivo, listo_at: ahora } } }];"
+      },
+      "id": "wad-13",
+      "name": "Code · Guardado",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1240,
+        -200
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Aquí se llega si Meta no da el archivo, si pesa demasiado, o si la descarga falla\n// (salida de error de `HTTP · Descargar`). La fila queda `fallido` con el motivo.\nconst reg = $('Code · ¿Registrado?').first().json;\nconst e = $json ?? {};\nlet motivo;\nif (e.motivo === 'demasiado_grande') motivo = `demasiado_grande (${Math.round((e.tam || 0) / 1048576)} MB)`;\nelse if (e.motivo) motivo = [e.motivo, e.detalle].filter(Boolean).join(': ');\nelse motivo = 'descarga_fallida: ' + String((e.error && (e.error.message || e.error)) || e.message || '').slice(0, 200);\nreturn [{ json: { _id: reg._id, _patch: { estado: 'fallido', motivo: motivo.slice(0, 250), listo_at: new Date().toISOString() } } }];"
+      },
+      "id": "wad-14",
+      "name": "Code · No se descarga",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        580,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ $('Code · Entrada').first().json.directus_base_url }}/items/documentos_recibidos/{{ $json._id }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json._patch) }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "fullResponse": true
+            }
+          }
+        }
+      },
+      "id": "wad-15",
+      "name": "HTTP · Marcar",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1460,
+        -100
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "__CRED_DIRECTUS__",
+          "name": "Directus"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resume": "timeInterval",
+        "amount": 8,
+        "unit": "seconds"
+      },
+      "id": "wad-16",
+      "name": "Wait · Por si llegan más",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1680,
+        -100
+      ],
+      "webhookId": "aegora-whatsapp-adjunto-espera"
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Code · Entrada').first().json.directus_base_url }}/items/documentos_recibidos",
+        "sendQuery": true,
+        "specifyQuery": "json",
+        "jsonQuery": "={{ JSON.stringify({ filter: JSON.stringify({ _and: [ { session_key: { _eq: $('Code · Entrada').first().json.session_key } }, { procesado: { _eq: false } }, { created_at: { _gte: '$NOW(-1 day)' } } ] }), fields: 'id,nombre,tipo,pie,estado,motivo,listo_at,created_at', sort: 'created_at', limit: 50 }) }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "fullResponse": true
+            }
+          }
+        }
+      },
+      "id": "wad-17",
+      "name": "HTTP · Tanda",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1900,
+        -100
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "__CRED_DIRECTUS__",
+          "name": "Directus"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Una tanda (cinco fotos seguidas) son cinco ejecuciones a la vez. Solo UNA avisa: la del\n// archivo que terminó el último, y solo si ya no queda ninguno subiendo. Todas miran lo\n// mismo, así que todas llegan a la misma conclusión. Uno que lleve 10 min \"subiendo\" se da\n// por perdido: no puede dejar la tanda sin avisar para siempre.\nconst r = $json ?? {};\nif (!(r.statusCode >= 200 && r.statusCode < 300)) {\n  throw new Error(`No se pudo leer la tanda (${r.statusCode}): ${JSON.stringify(r.body || {}).slice(0, 200)}`);\n}\nconst yo = $('Code · ¿Registrado?').first().json._id;\nconst filas = (r.body && r.body.data) || [];\nconst hace10 = Date.now() - 10 * 60 * 1000;\nconst subiendo = filas.filter((f) => f.estado === 'subiendo' && Date.parse(f.created_at) > hace10);\nif (subiendo.length) return [{ json: { lider: false, motivo: 'faltan_por_subir' } }];\nconst listas = filas.filter((f) => f.estado !== 'subiendo');\nconst t = (f) => Date.parse(f.listo_at || f.created_at) || 0;\nlistas.sort((a, b) => t(a) - t(b) || String(a.id).localeCompare(String(b.id)));\nconst ultimo = listas[listas.length - 1];\nif (!ultimo || ultimo.id !== yo) return [{ json: { lider: false, motivo: 'otro_avisa' } }];\n\n// El mensaje que le llega a Lucía, con 📎 delante (sección DOCUMENTOS Y FOTOS del prompt).\nconst guardados = listas.filter((f) => f.estado === 'guardado');\nconst fallidos = listas.filter((f) => f.estado === 'fallido');\nconst UNO = { documento: 'un documento', foto: 'una foto', video: 'un vídeo' };\nconst desc = (f) => (f.tipo === 'documento' && f.nombre && f.nombre !== 'Documento') ? f.nombre : UNO[f.tipo] || 'un archivo';\nconst partes = [];\nif (guardados.length === 1) partes.push(`Ha enviado ${UNO[guardados[0].tipo] || 'un archivo'}${guardados[0].tipo === 'documento' && guardados[0].nombre !== 'Documento' ? ': ' + guardados[0].nombre : ''}`);\nelse if (guardados.length > 1) partes.push(`Ha enviado ${guardados.length} archivos: ${guardados.map(desc).join(', ')}`);\nif (fallidos.length) {\n  const porque = (f) => /^demasiado_grande/.test(f.motivo || '') ? 'pesa más de 20 MB' : 'no se pudo descargar';\n  partes.push(`No se ha podido guardar: ${fallidos.map((f) => `${desc(f)} (${porque(f)})`).join(', ')}`);\n}\nconst pies = listas.map((f) => String(f.pie || '').trim()).filter(Boolean);\nconst mensaje = `📎 [${partes.join('. ')}]` + (pies.length ? ' ' + pies.join(' / ') : '');\nreturn [{ json: { lider: true, mensaje, ids: listas.map((f) => f.id), guardados: guardados.map((f) => f.id) } }];"
+      },
+      "id": "wad-18",
+      "name": "Code · ¿Soy el último?",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2120,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "wad-19-c",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "leftValue": "={{ $json.lider === true }}",
+              "rightValue": ""
+            }
+          ]
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "wad-19",
+      "name": "¿Avisa esta?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2340,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ $('Code · Entrada').first().json.directus_base_url }}/items/documentos_recibidos",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ keys: $json.ids, data: { procesado: true } }) }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "fullResponse": true
+            }
+          }
+        }
+      },
+      "id": "wad-20",
+      "name": "HTTP · Tanda procesada",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        2560,
+        -200
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "__CRED_DIRECTUS__",
+          "name": "Directus"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "aegoraDocumentosCopia",
+          "mode": "id"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "ids": "={{ $('Code · ¿Soy el último?').first().json.guardados.join(',') }}",
+            "session_key": "={{ $('Code · Entrada').first().json.session_key }}",
+            "telefono": "={{ $('Code · Entrada').first().json.telefono }}"
+          },
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "id": "wad-21",
+      "name": "Execute · Copia por correo",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        2780,
+        -200
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Una sola salida para el adaptador: { lider, mensaje }. Solo con lider:true sigue a Lucía.\n// Por nombre: aquí se llega por varios caminos (duplicado, no soy el último, o el aviso).\nconst sal = $('Code · ¿Soy el último?').isExecuted ? $('Code · ¿Soy el último?').first().json : null;\nif (sal && sal.lider) return [{ json: { lider: true, mensaje: sal.mensaje, ids: sal.ids } }];\nconst reg = $('Code · ¿Registrado?').isExecuted ? $('Code · ¿Registrado?').first().json : {};\nreturn [{ json: { lider: false, motivo: (sal && sal.motivo) || reg.motivo || 'sin_aviso' } }];"
+      },
+      "id": "wad-22",
+      "name": "Code · Salida",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3000,
+        -100
+      ]
+    }
+  ],
+  "connections": {
+    "Adjunto recibido": {
+      "main": [
+        [
+          {
+            "node": "Config (editar por tenant)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config (editar por tenant)": {
+      "main": [
+        [
+          {
+            "node": "Code · Entrada",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code · Entrada": {
+      "main": [
+        [
+          {
+            "node": "HTTP · Registrar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP · Registrar": {
+      "main": [
+        [
+          {
+            "node": "Code · ¿Registrado?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code · ¿Registrado?": {
+      "main": [
+        [
+          {
+            "node": "¿Seguir?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Seguir?": {
+      "main": [
+        [
+          {
+            "node": "HTTP · Dónde está el archivo",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Code · Salida",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP · Dónde está el archivo": {
+      "main": [
+        [
+          {
+            "node": "Code · ¿Se puede descargar?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code · ¿Se puede descargar?": {
+      "main": [
+        [
+          {
+            "node": "¿Descargar?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Descargar?": {
+      "main": [
+        [
+          {
+            "node": "HTTP · Descargar",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Code · No se descarga",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP · Descargar": {
+      "main": [
+        [
+          {
+            "node": "Code · Nombre del fichero",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Code · No se descarga",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code · Nombre del fichero": {
+      "main": [
+        [
+          {
+            "node": "HTTP · Subir al panel",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP · Subir al panel": {
+      "main": [
+        [
+          {
+            "node": "Code · Guardado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code · Guardado": {
+      "main": [
+        [
+          {
+            "node": "HTTP · Marcar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code · No se descarga": {
+      "main": [
+        [
+          {
+            "node": "HTTP · Marcar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP · Marcar": {
+      "main": [
+        [
+          {
+            "node": "Wait · Por si llegan más",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait · Por si llegan más": {
+      "main": [
+        [
+          {
+            "node": "HTTP · Tanda",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP · Tanda": {
+      "main": [
+        [
+          {
+            "node": "Code · ¿Soy el último?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code · ¿Soy el último?": {
+      "main": [
+        [
+          {
+            "node": "¿Avisa esta?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Avisa esta?": {
+      "main": [
+        [
+          {
+            "node": "HTTP · Tanda procesada",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Code · Salida",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP · Tanda procesada": {
+      "main": [
+        [
+          {
+            "node": "Execute · Copia por correo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute · Copia por correo": {
+      "main": [
+        [
+          {
+            "node": "Code · Salida",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

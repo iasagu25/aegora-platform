@@ -50,6 +50,9 @@
             },
             {
               "name": "empresa"
+            },
+            {
+              "name": "session_key"
             }
           ]
         }
@@ -258,7 +261,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2600,
+        2720,
         -120
       ]
     },
@@ -684,7 +687,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// ¿Hay tarea nueva de la que avisar al equipo? Solo si 19 la creó de verdad, por\n// cualquiera de los dos caminos (a la primera o tras dar de alta al contacto).\n// Por nombre y no por $json: aquí se llega por tres caminos distintos.\nconst r = $('Execute · 19 Task Create (tras alta)').isExecuted\n  ? ($('Execute · 19 Task Create (tras alta)').first().json ?? {})\n  : ($('Execute · 19 Task Create').first().json ?? {});\n// 19 envuelve la respuesta de 02: { ok, data: { task: { status, task: {id…} } } }.\nconst t = (r.data && r.data.task) || {};\nconst task_id = (r.ok === true && ((t.task && t.task.id) || t.id)) || '';\nconst canal = ($('When Executed by Agent').first().json || {}).canal || '';\nreturn [{ json: { task_id: String(task_id), canal: String(canal) } }];"
+        "jsCode": "// ¿Hay tarea nueva de la que avisar al equipo? Solo si 19 la creó de verdad, por\n// cualquiera de los dos caminos (a la primera o tras dar de alta al contacto).\n// Por nombre y no por $json: aquí se llega por tres caminos distintos.\nconst r = $('Execute · 19 Task Create (tras alta)').isExecuted\n  ? ($('Execute · 19 Task Create (tras alta)').first().json ?? {})\n  : ($('Execute · 19 Task Create').first().json ?? {});\n// 19 envuelve la respuesta de 02: { ok, data: { task: { status, task: {id…} } } }.\nconst t = (r.data && r.data.task) || {};\nconst task_id = (r.ok === true && ((t.task && t.task.id) || t.id)) || '';\nconst ent = $('When Executed by Agent').first().json || {};\nconst canal = ent.canal || '';\n// Para enganchar a la nota lo que el cliente haya mandado por WhatsApp en esta conversación.\nconst tt = t.task || t;\nconst contact_id = (tt && typeof tt.contact_id === 'object' ? tt.contact_id && tt.contact_id.id : tt && tt.contact_id) || null;\nreturn [{ json: { task_id: String(task_id), canal: String(canal), contact_id,\n  session_key: String(ent.session_key || '') } }];"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -761,6 +764,41 @@
       "id": "aegora-lt-av3",
       "name": "Execute · Aviso al equipo",
       "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ $('Code · Entrada').first().json.directus_base_url }}/items/documentos_recibidos",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ query: { filter: { _and: [ { session_key: { _eq: $('Code · ¿Avisar al equipo?').first().json.session_key || '-' } }, { tarea_id: { _null: true } }, { created_at: { _gte: '$NOW(-1 day)' } } ] }, limit: -1 }, data: Object.assign({ tarea_id: $('Code · ¿Avisar al equipo?').first().json.task_id }, $('Code · ¿Avisar al equipo?').first().json.contact_id ? { contact_id: $('Code · ¿Avisar al equipo?').first().json.contact_id } : {}) }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "fullResponse": true
+            }
+          }
+        }
+      },
+      "id": "lt-doc-01",
+      "name": "HTTP · Enganchar documentos",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        2490,
+        -300
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "__CRED_DIRECTUS__",
+          "name": "Directus"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "notes": "Lo que el cliente mandó por WhatsApp en las últimas 24 h y aún no tiene nota pasa a esta (WHATSAPP · Adjunto lo guarda). En otro canal, o sin documentos, no cambia nada."
     }
   ],
   "connections": {
@@ -947,6 +985,17 @@
       ]
     },
     "Execute · Aviso al equipo": {
+      "main": [
+        [
+          {
+            "node": "HTTP · Enganchar documentos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP · Enganchar documentos": {
       "main": [
         [
           {

@@ -627,12 +627,41 @@ vacío. Trampa que ya está resuelta en `Code · Nombre del fichero`: OpenAI ded
 por la EXTENSIÓN y la URL de Meta no la trae, así que sin renombrar a `audio.ogg` contesta
 "Unrecognized file format" a una nota de voz válida.
 
-**Documentos, fotos y vídeos de WhatsApp (18/dic/2026, en prueba en `dev`)** entran a Lucía
-como mensaje con 📎 delante («📎 [Ha enviado un documento: factura.pdf] pie») en vez del
-aviso de "solo leo texto". No los abre: la sección DOCUMENTOS Y FOTOS del prompt le dice que
-por el chat no se recibe documentación y que diga por dónde se manda (`consultar_info`).
-Por teléfono, lo mismo (regla 5 del prompt de voz). Ubicaciones, stickers y contactos siguen
-con el aviso.
+**Documentos, fotos y vídeos de WhatsApp: se guardan y Lucía deja la nota (18/dic/2026, en
+prueba en `dev`).** Decidido con `jca`: sus clientes ya mandan así la documentación y pedir
+que la manden por correo era fricción. Descartado reenviarlos al WhatsApp del empleado (el
+mismo motivo por el que no se le manda el teléfono del cliente).
+
+    adapter (tipo `adjunto`) -> `WHATSAPP · Adjunto`
+      -> fila en `documentos_recibidos` (`subiendo`) -> descarga de Meta -> /files del panel
+      -> `guardado` (o `fallido` con el motivo: > 20 MB, Meta no lo da...)
+      -> espera 8 s -> ¿soy el último de la tanda y no queda ninguno subiendo?
+         sí -> `procesado` + `DOCUMENTOS · Copia por correo` (sin esperar)
+               + UN mensaje a Lucía: «📎 [Ha enviado 3 archivos: ...] pie»
+         no -> acaba sin contestar
+      Lucía -> `anotar_tarea` (review_doc, sin plazo, `para_quien` si nombró a alguien)
+            -> la tool engancha a la nota los documentos sin nota de esa conversación (24 h)
+
+- **La tanda la resuelve la propia tabla, sin estado aparte**: cinco fotos son cinco
+  ejecuciones; la fila se crea ANTES de descargar, así que mientras uno sube los demás lo
+  ven y callan. Avisa la del archivo que terminó el último. `wamid` es único: un reintento
+  de Meta choca al registrar y se para.
+- Acuse de Lucía: «se lo paso a Arturo» solo si la nota quedó asignada a él; si no, «se lo
+  envío al equipo».
+- Con el hilo en `humano` o en silencio, se guarda y se anota en la bandeja (Entry), pero
+  Lucía no contesta ni deja nota; la copia por correo sale igual.
+- **Copia por correo** a `DOCUMENTOS_EMAIL` (`AJUSTES_TENANT`, vacío = sin copia), con los
+  archivos adjuntos hasta ~18 MB y el resto como enlace al panel. Sale por la API de subida
+  de Gmail (`upload/.../messages/send`, `message/rfc822`): la de JSON no admite adjuntos
+  grandes. Va con `saveDataSuccessExecution: none` (cada ejecución lleva los archivos en
+  base64).
+- **Se borran a los 60 días** (`DOCUMENTOS · Limpieza`, cada noche a las 4:30): filas y
+  archivos. Siguen en los backups de restic lo que dure su retención.
+- El gestor solo lee `documentos_recibidos` (menú «Documentos recibidos» y la lista
+  «Documentos del cliente» dentro de cada nota). n8n tiene `delete` sobre ella y sobre
+  `directus_files` solo para la limpieza.
+- En webchat no se pueden adjuntar archivos: Lucía dice que lo manden por WhatsApp o por
+  correo. Por teléfono, que lo manden por WhatsApp.
 
 **Insertar un nodo en una cadena cambia `$json` para todo lo que va detrás**, y el fallo
 sale lejos del cambio. Pasó **cuatro veces el 21/sep/2026**: el gestor de memoria delante

@@ -161,6 +161,7 @@ Conversaciones de Lucía:
                                           desde la ficha del contacto; update =
                                           coger el hilo con 'modo')
   call_notes             read / update   (update = apagar 'requiere seguimiento')
+  documentos_recibidos   read   (lo que mandan por WhatsApp; se borra a los 60 días)
   numeros_bloqueados     create / read / update / delete   (borrar = desbloquear)
   conversation_messages  read / create   (create = contestar; crear el mensaje
                                           ES enviarlo, lo recoge el enviador)
@@ -306,6 +307,9 @@ const permissionModel = {
   // también editar el resumen. Se acepta a cambio de que el aviso de seguimiento se
   // pueda cerrar: un aviso que no se apaga deja de mirarse a la semana.
   call_notes: { read: ALL, update: ALL },
+  // Solo lectura: lo escribe WHATSAPP · Adjunto y lo borra la limpieza de los 60 días.
+  // El archivo se abre por directus_files, que el gestor ya lee.
+  documentos_recibidos: { read: ALL },
   // Bloquear y desbloquear es cosa del negocio, sin llamarnos. Borrar = desbloquear.
   numeros_bloqueados: { create: ALL, read: ALL, update: ALL, delete: ALL },
 

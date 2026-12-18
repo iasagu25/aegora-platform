@@ -128,6 +128,10 @@ AJUSTES_TENANT = {
     # Correo al equipo con cada reserva nueva desde la web (`AVISO · Reserva por correo`).
     # Uno o varios, separados por comas. Vacío = sin aviso; `ops` pone equipo@aegora.es.
     "aviso_reservas_email": ("__AVISO_RESERVAS_EMAIL__", "AVISO_RESERVAS_EMAIL", ""),
+    # Copia por correo de lo que los clientes mandan por WhatsApp (`DOCUMENTOS · Copia por
+    # correo`), con los archivos adjuntos. Uno o varios, separados por comas. Vacío = sin
+    # copia: el archivo se guarda igual en el panel, con su nota.
+    "documentos_email": ("__DOCUMENTOS_EMAIL__", "DOCUMENTOS_EMAIL", ""),
 }
 
 # Formas que delatan un secreto aunque el campo no esté en la lista de arriba.

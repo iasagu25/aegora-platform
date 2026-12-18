@@ -201,6 +201,8 @@ const orden = {
   call_notes: 7,
   // Justo detrás de las llamadas: es desde donde se decide bloquear a alguien.
   numeros_bloqueados: 8,
+  // Lo que mandan los clientes por WhatsApp, detrás de las conversaciones y llamadas.
+  documentos_recibidos: 9,
 
   services: 10,
   employees: 11,
@@ -332,6 +334,24 @@ const ordenDeCampos = {
     ['id', 'full'],
   ],
 
+  documentos_recibidos: [
+    ['archivo', 'full'],
+    ['nombre', 'half'],
+    ['created_at', 'half'],
+    ['contact_id', 'half'],
+    ['telefono', 'half'],
+    ['tarea_id', 'full'],
+    ['pie', 'full'],
+    ['tipo', 'half'],
+    ['estado', 'half'],
+    ['motivo', 'full'],
+    ['session_key', 'full'],
+    ['wamid', 'full'],
+    ['listo_at', 'half'],
+    ['procesado', 'half'],
+    ['id', 'full'],
+  ],
+
   call_notes: [
     ['start_at', 'half'],
     ['telefono', 'half'],
@@ -386,6 +406,13 @@ const displaysDeCampo = [
     display: 'related-values',
     display_options: { template: '{{first_name}} {{last_name}}' },
   },
+  // De qué nota es cada documento recibido.
+  {
+    collection: 'documentos_recibidos',
+    field: 'tarea_id',
+    display: 'related-values',
+    display_options: { template: '{{title}}' },
+  },
   {
     collection: 'bloqueos_externos',
     field: 'resource_id',
@@ -393,7 +420,7 @@ const displaysDeCampo = [
     display_options: { template: '{{name}}' },
   },
   ...['conversation_sessions', 'conversation_messages', 'appointments', 'tasks',
-    'call_notes'].map(
+    'call_notes', 'documentos_recibidos'].map(
     (collection) => ({
       collection,
       field: 'contact_id',
@@ -410,6 +437,7 @@ const displaysDeCampo = [
     ['appointments', 'start_at'], ['appointments', 'end_at'],
     ['tasks', 'due_at'], ['tasks', 'completed_at'],
     ['call_notes', 'start_at'],
+    ['documentos_recibidos', 'created_at'],
     // El horario de cada recurso, que es lo primero que se revisa al dar de alta un
     // negocio. Son campos `time` y el display `datetime` les aplica la misma regla.
     ['availability_rules', 'start_time'], ['availability_rules', 'end_time'],

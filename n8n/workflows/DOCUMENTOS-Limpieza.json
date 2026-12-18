@@ -1,0 +1,324 @@
+{
+  "id": "aegoraDocumentosLimpieza",
+  "name": "DOCUMENTOS · Limpieza",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "30 4 * * *"
+            }
+          ]
+        }
+      },
+      "id": "dlp-01",
+      "name": "Cada noche",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -700,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": true,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c1",
+              "name": "directus_base_url",
+              "type": "string",
+              "value": "__DIRECTUS_BASE_URL__"
+            },
+            {
+              "id": "c2",
+              "name": "dias",
+              "type": "number",
+              "value": 60
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "dlp-02",
+      "name": "Config (editar por tenant)",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -480,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.directus_base_url }}/items/documentos_recibidos",
+        "sendQuery": true,
+        "specifyQuery": "json",
+        "jsonQuery": "={{ JSON.stringify({ filter: JSON.stringify({ created_at: { _lt: '$NOW(-' + $json.dias + ' days)' } }), fields: 'id,archivo', limit: 500 }) }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "fullResponse": true
+            }
+          }
+        }
+      },
+      "id": "dlp-03",
+      "name": "HTTP · Más viejos",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -260,
+        0
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "__CRED_DIRECTUS__",
+          "name": "Directus"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Lo que los clientes mandan por WhatsApp se guarda 60 días (decidido con jca, 18/dic/2026):\n// el negocio lo pasa a su sistema y nosotros no hacemos de archivo de nadie. Se borran las\n// filas y luego sus archivos. Si una consulta falla, la ejecución falla a la vista.\nconst r = $json ?? {};\nif (!(r.statusCode >= 200 && r.statusCode < 300)) {\n  throw new Error(`No se pudieron leer los documentos (${r.statusCode}): ${JSON.stringify(r.body || {}).slice(0, 200)}`);\n}\nconst filas = (r.body && r.body.data) || [];\nif (!filas.length) return [];\nreturn [{ json: { filas: filas.map((f) => f.id), archivos: filas.map((f) => f.archivo).filter(Boolean) } }];"
+      },
+      "id": "dlp-04",
+      "name": "Code · Qué borrar",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -40,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "DELETE",
+        "url": "={{ $('Config (editar por tenant)').first().json.directus_base_url }}/items/documentos_recibidos",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.filas) }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "fullResponse": true
+            }
+          }
+        }
+      },
+      "id": "dlp-05",
+      "name": "HTTP · Borrar filas",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        180,
+        0
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "__CRED_DIRECTUS__",
+          "name": "Directus"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const r = $json ?? {};\nif (!(r.statusCode >= 200 && r.statusCode < 300)) {\n  throw new Error(`No se pudieron borrar las filas (${r.statusCode}): ${JSON.stringify(r.body || {}).slice(0, 200)}`);\n}\nconst q = $('Code · Qué borrar').first().json;\nreturn [{ json: { filas: q.filas.length, archivos: q.archivos } }];"
+      },
+      "id": "dlp-06",
+      "name": "Code · ¿Filas borradas?",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        400,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "dlp-7-c",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "leftValue": "={{ ($json.archivos || []).length > 0 }}",
+              "rightValue": ""
+            }
+          ]
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "dlp-07",
+      "name": "¿Hay archivos?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        620,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "DELETE",
+        "url": "={{ $('Config (editar por tenant)').first().json.directus_base_url }}/files",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.archivos) }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "fullResponse": true
+            }
+          }
+        }
+      },
+      "id": "dlp-08",
+      "name": "HTTP · Borrar archivos",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        840,
+        -100
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "__CRED_DIRECTUS__",
+          "name": "Directus"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Si los archivos no se borran quedan huérfanos en la biblioteca: que se vea.\nconst r = $json ?? {};\nif (!(r.statusCode >= 200 && r.statusCode < 300)) {\n  throw new Error(`Filas borradas, pero no sus archivos (${r.statusCode}): ${JSON.stringify(r.body || {}).slice(0, 200)}. Bórralos a mano en la biblioteca de archivos.`);\n}\nconst q = $('Code · ¿Filas borradas?').first().json;\nreturn [{ json: { ok: true, filas: q.filas, archivos: q.archivos.length } }];"
+      },
+      "id": "dlp-09",
+      "name": "Code · Resultado",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1060,
+        -100
+      ]
+    }
+  ],
+  "connections": {
+    "Cada noche": {
+      "main": [
+        [
+          {
+            "node": "Config (editar por tenant)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config (editar por tenant)": {
+      "main": [
+        [
+          {
+            "node": "HTTP · Más viejos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP · Más viejos": {
+      "main": [
+        [
+          {
+            "node": "Code · Qué borrar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code · Qué borrar": {
+      "main": [
+        [
+          {
+            "node": "HTTP · Borrar filas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP · Borrar filas": {
+      "main": [
+        [
+          {
+            "node": "Code · ¿Filas borradas?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code · ¿Filas borradas?": {
+      "main": [
+        [
+          {
+            "node": "¿Hay archivos?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Hay archivos?": {
+      "main": [
+        [
+          {
+            "node": "HTTP · Borrar archivos",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "HTTP · Borrar archivos": {
+      "main": [
+        [
+          {
+            "node": "Code · Resultado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Madrid"
+  }
+}

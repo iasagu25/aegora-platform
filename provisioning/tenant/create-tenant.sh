@@ -826,6 +826,9 @@ write_env "$TENANT_ENV" "RECORDATORIO_CITAS" "false"
 # `AVISO_RESERVAS_EMAIL`: a quién se manda un correo con cada reserva nueva desde la web.
 # Vacío = nadie. Solo tiene sentido donde hay reservas web (`ops`).
 write_env "$TENANT_ENV" "AVISO_RESERVAS_EMAIL" ""
+# `DOCUMENTOS_EMAIL`: a quién se manda copia, con los archivos, de lo que los clientes envían
+# por WhatsApp. Vacío = sin copia (se guarda igual en el panel, con su nota).
+write_env "$TENANT_ENV" "DOCUMENTOS_EMAIL" ""
 
 write_env "$TENANT_ENV" "BASE_DOMAIN" "$BASE_DOMAIN"
 

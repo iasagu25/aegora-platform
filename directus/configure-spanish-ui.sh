@@ -472,6 +472,12 @@ const collectionTranslations = {
     translation: 'Conexiones con Google',
   },
 
+  documentos_recibidos: {
+    singular: 'Documento recibido',
+    plural: 'Documentos recibidos',
+    translation: 'Documentos recibidos',
+  },
+
   bloqueos_externos: {
     singular: 'Ocupado en Google',
     plural: 'Ocupado en Google',
@@ -550,6 +556,7 @@ const fieldTranslations = {
     assignee_id: 'Responsable',
     assigned_at: 'Fecha de asignación',
     cita_id: 'Cita',
+    documentos: 'Documentos del cliente',
     title: 'Título',
     description: 'Descripción',
     status: 'Estado',
@@ -735,6 +742,24 @@ const fieldTranslations = {
     calendario_id: 'Calendario «Citas Aegora»',
     date_created: 'Fecha de creación',
     date_updated: 'Última modificación',
+  },
+
+  documentos_recibidos: {
+    id: 'ID',
+    archivo: 'Archivo',
+    nombre: 'Nombre',
+    contact_id: 'Contacto',
+    tarea_id: 'Nota',
+    pie: 'Texto que lo acompañaba',
+    telefono: 'Teléfono',
+    tipo: 'Tipo',
+    estado: 'Estado',
+    motivo: 'Motivo del fallo',
+    session_key: 'Conversación',
+    wamid: 'ID de WhatsApp',
+    listo_at: 'Guardado',
+    procesado: 'Tanda procesada',
+    created_at: 'Recibido',
   },
 
   bloqueos_externos: {

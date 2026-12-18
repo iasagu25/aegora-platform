@@ -314,6 +314,7 @@ Ajustes del tenant (de tenant.env; el valor por defecto si no está):
   WEBCHAT_ORIGENES        ${WEBCHAT_ORIGENES:-* (por defecto: cualquier origen)}
   RECORDATORIO_CITAS      ${RECORDATORIO_CITAS:-false (por defecto: sin recordatorio de la víspera)}
   AVISO_RESERVAS_EMAIL    ${AVISO_RESERVAS_EMAIL:-(vacío: sin correo al equipo por reserva web)}
+  DOCUMENTOS_EMAIL        ${DOCUMENTOS_EMAIL:-(vacío: sin copia por correo de lo que mandan por WhatsApp)}
 
 Credenciales en su n8n:
   ${CREDS_ESTADO}
