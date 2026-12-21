@@ -148,18 +148,18 @@ los tres casos, y lo que lo distingue es mirar la pestaña **Mostrar** del campo
 ### Layout `Aegora Tasks` (extensión) — orden fijo, decidido
 `directus/extensions/directus-extension-aegora-tasks-layout` no expone panel de opciones
 (los tres slots devuelven `null`), así que **no hay selector de orden y es a propósito**:
-el orden está fijo en `src/index.js` → `['due_at', '-created_at']`.
+el orden está fijo en `src/index.js` → `['priority_order', 'due_at', '-created_at']`.
 
-Limitación conocida y **aceptada**: la prioridad no entra en el orden, y `due_at` ascendente
-manda al final las tareas sin fecha (nulos al final en Postgres), así que una tarea
-`urgent` sin plazo queda por debajo de una `low` que vence dentro de semanas. La tarjeta sí
-muestra prioridad (chip de color) y marca las vencidas, así que la información está.
+**Por prioridad (urgente, alta, normal, baja) y, dentro de cada una, por fecha límite**
+(21/dic/2026, pedido por el usuario; antes mandaba la fecha). Las que no tienen fecha van al
+final de su prioridad. `tasks.priority_order` es un campo oculto que calcula la base de datos
+desde `priority` (`directus/sql/tasks-prioridad-orden.sql`): `priority` es texto y
+alfabéticamente saldría `high, low, normal, urgent`, y ordenar en el cliente solo ordenaría la
+página cargada. Consecuencia aceptada: una `normal` vencida sale debajo de una `urgent` sin
+plazo; la tarjeta la marca en rojo igual.
 
-**No "arreglarlo" ordenando en el cliente**: solo ordenaría la página cargada (limit 50) y
-la lista cambiaría de orden según cuánto hayas bajado — peor que no ordenar. Tampoco sirve
-meter `priority` en el sort del servidor: es un enum de texto y alfabéticamente sale
-`high, low, normal, urgent`. Si algún día molesta de verdad, la solución correcta es un
-campo numérico `priority_order` en `tasks` que el servidor pueda ordenar.
+**La lista enseña solo las pendientes** (filtro en el preset global): completadas y canceladas
+están en los marcadores «Completadas» y «Canceladas», bajo Tareas en el menú.
 
 Ojo también: el layout tiene que exponer `refresh` desde `setup()` o el auto-refresco de
 Directus (`directus_presets.refresh_interval`) no hace nada — el temporizador corre sin

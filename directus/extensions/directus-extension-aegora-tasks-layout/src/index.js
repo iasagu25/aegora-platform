@@ -46,7 +46,11 @@ export default {
       'assignee_id.last_name',
     ]);
 
+    // Por prioridad (1 urgente ... 4 baja; el número lo pone la base de datos, ver
+    // directus/sql/tasks-prioridad-orden.sql) y, dentro de cada una, lo que antes vence.
+    // Sin fecha, al final de su prioridad.
     const sort = ref([
+      'priority_order',
       'due_at',
       '-created_at',
     ]);

@@ -110,8 +110,11 @@ Citas (appointments):
   auto-refresco    30 s   (Lucía reserva en vivo)
 
 Tareas (tasks):
-  vista            Aegora Tasks
+  vista            Aegora Tasks, por prioridad y luego por fecha límite
+  filtro           solo las pendientes
   auto-refresco    10 s
+  La primera vez, el filtro se pone también en las vistas personales de Tareas que no
+  tengan ninguno.
 
 Contactos (contacts):
   vista            Tabla: nombre, apellidos, empresa, email, teléfonos
@@ -119,6 +122,8 @@ Contactos (contacts):
 Marcadores (globales, en el menú de la colección):
   Citas · Por confirmar   las provisionales: «Programada» de un servicio con
                           «Requiere confirmación», la más próxima primero
+  Tareas · Completadas    lo último cambiado, primero
+  Tareas · Canceladas     lo último cambiado, primero
 
 Alcance:
   presets GLOBALES (user y role a NULL): los hereda todo el mundo, también
@@ -163,6 +168,8 @@ const token = process.env.DIRECTUS_PROVISIONING_TOKEN;
 // Formas tomadas de lo que Directus guardó de verdad en demo, no inventadas.
 // Se omite a propósito `viewInfo`: guarda la semana concreta que estabas mirando
 // y fijarla dejaría a todo el mundo anclado a septiembre de 2026.
+const SOLO_PENDIENTES = { _and: [{ status: { _eq: 'pending' } }] };
+
 const presets = [
   {
     collection: 'appointments',
@@ -183,6 +190,8 @@ const presets = [
     layout: 'aegora-tasks-layout',
     layout_query: null,
     layout_options: null,
+    // Solo lo que queda por hacer. Lo demás está en los marcadores de abajo.
+    filter: SOLO_PENDIENTES,
     refresh_interval: 10,
   },
   {
@@ -324,9 +333,24 @@ const marcadores = [
       { service_id: { requires_confirmation: { _eq: true } } },
     ] },
   },
+  // Lo que ya no está en la lista de Tareas, que solo enseña las pendientes. En tabla y por
+  // último cambio: aquí se viene a buscar algo, no a trabajar.
+  ...[['Completadas', 'completed', 'task_alt'], ['Canceladas', 'cancelled', 'block']].map(
+    ([bookmark, estado, icon]) => ({
+      collection: 'tasks',
+      bookmark,
+      icon,
+      layout: 'tabular',
+      layout_query: {
+        tabular: { fields: ['title', 'contact_id', 'assignee_id', 'priority', 'updated_at'], sort: ['-updated_at'] },
+      },
+      layout_options: { tabular: { spacing: 'compact' } },
+      filter: { _and: [{ status: { _eq: estado } }] },
+    })
+  ),
 ];
 
-const todos = (await api('GET', '/presets?limit=-1&fields=id,user,role,collection,bookmark')).data ?? [];
+const todos = (await api('GET', '/presets?limit=-1&fields=id,user,role,collection,bookmark,filter')).data ?? [];
 
 for (const preset of presets) {
   // El global es el que no tiene dueño: ni usuario, ni rol, ni marcador.
@@ -340,6 +364,18 @@ for (const preset of presets) {
   } else {
     await api('POST', '/presets', { ...preset, user: null, role: null, bookmark: null });
     console.log(`Creado       ${preset.collection} -> ${preset.layout}`);
+  }
+}
+
+// Una vista personal gana a la global, y casi todo el que ha usado Tareas tiene una (Directus
+// la guarda sola). Sin esto, los que ya estaban seguirían viendo las completadas. Solo la
+// PRIMERA vez, cuando la global aún no tenía filtro: si después alguien lo quita, se respeta.
+const vacio = f => !f || Object.keys(f).length === 0 || (Array.isArray(f._and) && f._and.length === 0);
+const globalTareas = todos.find(p => p.collection === 'tasks' && !p.user && !p.role && !p.bookmark);
+if (!globalTareas || vacio(globalTareas.filter)) {
+  for (const p of todos.filter(x => x.collection === 'tasks' && x.user && !x.bookmark && vacio(x.filter))) {
+    await api('PATCH', `/presets/${p.id}`, { filter: SOLO_PENDIENTES });
+    console.log('Actualizado  tasks -> una vista personal sin filtro, ahora solo pendientes');
   }
 }
 

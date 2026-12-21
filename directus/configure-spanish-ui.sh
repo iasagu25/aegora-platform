@@ -561,6 +561,7 @@ const fieldTranslations = {
     description: 'Descripción',
     status: 'Estado',
     priority: 'Prioridad',
+    priority_order: 'Orden de prioridad',
     due_at: 'Fecha límite',
     completed_at: 'Fecha de finalización',
     source: 'Origen',
