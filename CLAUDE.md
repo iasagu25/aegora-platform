@@ -1654,6 +1654,11 @@ lo que no es una orden de notas:
   `07 · CONTACT · Search`: sus filtros distinguen tildes y "Paco García" no casa con ningún campo.
 - Memoria propia (`empleado:<tel>`), no la del hilo `whatsapp:<tel>`, donde caen los avisos.
   «ok 2» tras un turno del agente es para el agente; «hecha 2» cierra la nota siempre.
+- **Un cliente puede llamarse como un compañero** (probado en `dev`: el cliente Juan Roca acabó
+  también en `profesional`, y la cita se rechazó porque el compañero Juan no da el servicio). El
+  prompt dice que un solo nombre es siempre el cliente; y si aun así llega el del cliente en
+  `profesional` y ese compañero no da el servicio, la herramienta lo ignora. Si lo da, la
+  propuesta lleva su nombre con apellidos, para que se vea de quién se habla.
 - Siguen mandando las reglas del Booking API: horario, antelación mínima y huecos ocupados.
 - Se prueba en `dev`, que no tiene número de Meta, con `n8n/simular-eco-whatsapp.sh --tenant dev
   --entrante --telefono <el de un empleado> --texto "..." --apply`: la respuesta se lee en la
