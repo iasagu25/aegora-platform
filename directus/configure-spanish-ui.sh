@@ -508,6 +508,7 @@ const fieldTranslations = {
     trato: 'Trato',
     gestor_id: 'Gestor asignado',
     whatsapp: 'WhatsApp',
+    nueva_cita: 'Nueva cita',
     es_cliente: 'Cliente',
   },
 
@@ -553,6 +554,7 @@ const fieldTranslations = {
     id: 'ID',
     contact_id: 'Contacto',
     llamar: 'Llamar',
+    nueva_cita: 'Nueva cita',
     assignee_id: 'Responsable',
     assigned_at: 'Fecha de asignación',
     cita_id: 'Cita',

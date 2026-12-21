@@ -9540,6 +9540,60 @@ fields:
       validation: null
       validation_message: null
       width: full
+  - collection: contacts
+    field: nueva_cita
+    type: alias
+    meta:
+      collection: contacts
+      conditions: null
+      display: null
+      display_options: null
+      field: nueva_cita
+      group: null
+      hidden: false
+      interface: aegora-nueva-cita
+      note: null
+      options: null
+      readonly: false
+      required: false
+      searchable: false
+      sort: 16
+      special:
+        - alias
+        - no-data
+      translations:
+        - language: es-ES
+          translation: Nueva cita
+      validation: null
+      validation_message: null
+      width: full
+  - collection: tasks
+    field: nueva_cita
+    type: alias
+    meta:
+      collection: tasks
+      conditions: null
+      display: null
+      display_options: null
+      field: nueva_cita
+      group: null
+      hidden: false
+      interface: aegora-nueva-cita
+      note: null
+      options: null
+      readonly: false
+      required: false
+      searchable: false
+      sort: 4
+      special:
+        - alias
+        - no-data
+      translations:
+        - language: es-ES
+          translation: Nueva cita
+      validation: null
+      validation_message: null
+      width: full
   - collection: tasks
     field: llamar
     type: alias

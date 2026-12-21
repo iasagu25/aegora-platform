@@ -729,7 +729,13 @@ POSTGRES_CONNECTED_TO_NETWORK=true
 # NINGÚN tenant nuevo se podía crear: falló con jca, el primero desde entonces, en el
 # paso del manifiesto y con rollback. Comprobación rápida: cruzar los ${...} de
 # templates/tenant-stack/ con esta lista.
+# El token del Booking API lo genera deploy-booking.sh DESPUÉS de crear el tenant, así que
+# aquí va vacío: el panel lo recibe en el primer render-tenant-config (actualizar-tenant.sh
+# con --recrear). Hasta entonces el botón «Nueva cita» dice que no está configurado.
+BOOKING_API_TOKEN="${BOOKING_API_TOKEN:-}"
+
 export \
+  BOOKING_API_TOKEN \
   TENANT_ID \
   TENANT_NAME \
   BASE_DOMAIN \

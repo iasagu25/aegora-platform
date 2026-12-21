@@ -294,6 +294,8 @@ const ordenDeCampos = {
     ['id', 'full'],
     ['contact_id', 'half'],
     ['llamar', 'half'],
+    // Dar una cita sin salir de la nota (botón «Nueva cita», 21/dic/2026).
+    ['nueva_cita', 'full'],
     ['assignee_id', 'full'],
     ['title', 'full'],
     ['description', 'full'],

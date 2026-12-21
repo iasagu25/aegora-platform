@@ -26,6 +26,7 @@ readonly EXTENSIONS_SOURCE_ROOT="${PLATFORM_ROOT}/directus/extensions"
 
 readonly MANAGED_EXTENSIONS=(
   "directus-extension-aegora-contact-call"
+  "directus-extension-aegora-nueva-cita"
   "directus-extension-aegora-conversation"
   "directus-extension-aegora-phone-display"
   "directus-extension-aegora-phone-normalizer"

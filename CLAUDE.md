@@ -2509,6 +2509,32 @@ todos, incluido el admin**, a propósito — la hora de una cita la decide el Bo
 editarla a mano en Directus siempre está mal. No es un apaño por no tener permisos por
 campo (ver el quirk de Directus arriba), es dónde está la verdad.
 
+## «Nueva cita» desde el panel (21/dic/2026, en prueba en `dev`)
+Botón en la **ficha del contacto** y en la **nota** (la de su `contact_id`): servicio, con quién
+(o «quien esté libre»), día, horas libres, notas y «Avisar al cliente por WhatsApp» (marcado por
+defecto). Reserva por el **Booking API**, igual que Lucía: horario, antelación mínima, huecos
+ocupados y bloqueos de Google mandan también aquí. La «cita libre» (sin servicio, a cualquier
+hora) queda como opción futura, hasta confirmar que un gestor la necesita.
+- Extensión `directus-extension-aegora-nueva-cita` (bundle): la interfaz `aegora-nueva-cita`
+  (alias `contacts.nueva_cita` y `tasks.nueva_cita`) y el endpoint `/aegora-cita`
+  (`opciones`, `huecos`, `reservar`). **El token del Booking API no sale al navegador**: lo
+  usa el endpoint desde el entorno de Directus (`AEGORA_BOOKING_URL`/`AEGORA_BOOKING_TOKEN`
+  en `templates/tenant-stack/directus/.env.tpl`, de `secrets/booking.env`). Por eso el primer
+  `actualizar-tenant.sh` con este cambio pide **`--recrear`** en cada tenant. Sin el token, el
+  botón dice "no tiene configurado el acceso a las reservas" en vez de fallar.
+- El gestor **sigue sin `create` sobre `appointments`** y no le hace falta: crea la cita el
+  Booking API. Puede usarlo quien tenga sesión y pueda leer al contacto (se lee con sus
+  permisos). Servicios y quién los da se leen por la base de datos en el endpoint, porque el
+  gestor no lee `service_resources`.
+- Va con `source: manual` (no crea la nota «Confirmar cita») y una `idempotency_key`
+  `panel:<contacto>:<servicio>:<hora>`: un doble clic no da dos citas.
+- **El aviso** no lo manda el endpoint: marca `aviso_confirmacion` y lo envía `AVISO · Cita
+  confirmada` (cada minuto, `aegora_cita_confirmada`), que ahora lee la marca en `scheduled` y
+  en `confirmed`. Una provisional (`requires_confirmation`) no se marca: el aviso sale al
+  confirmarla. Sin móvil en la ficha, la casilla se apaga y lo dice.
+- Un servicio «Solo clientes» con un contacto sin «Cliente» avisa pero deja reservar: lo
+  decide la persona del panel, no Lucía.
+
 ## Informe del gestor en Insights (26/oct/2026, sin probar todavía)
 `directus/configure-directus-insights.sh --tenant X [--apply]` crea (o rehace) el dashboard
 **"Resumen"**: lo que ha hecho Lucía en 30 días (mensajes respondidos, conversaciones, citas

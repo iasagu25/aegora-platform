@@ -18,3 +18,8 @@ WEBSOCKETS_ENABLED=true
 TELEMETRY=false
 
 LOG_LEVEL=info
+
+# Botón «Nueva cita» del panel (extensión aegora-nueva-cita): reserva por el Booking API del
+# tenant, con su token, desde el servidor. El token no sale nunca al navegador.
+AEGORA_BOOKING_URL=http://${BOOKING_CONTAINER}:3000
+AEGORA_BOOKING_TOKEN=${BOOKING_API_TOKEN}

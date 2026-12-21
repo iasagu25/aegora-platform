@@ -136,6 +136,10 @@ for secreto in postgres directus n8n booking restic; do
 done
 set +a
 
+# Lo usa directus/.env.tpl (botón «Nueva cita»). Sale de secrets/booking.env; un tenant sin
+# booking se queda con el valor que ya tuviera su .env, o vacío, en vez de no poder renderizar.
+export BOOKING_API_TOKEN="${BOOKING_API_TOKEN:-}"
+
 : "${TENANT_ID:?Falta TENANT_ID}"
 : "${TENANT_COMPOSE_ROOT:?Falta TENANT_COMPOSE_ROOT}"
 : "${TENANT_CONFIG_ROOT:?Falta TENANT_CONFIG_ROOT}"
