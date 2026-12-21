@@ -484,7 +484,8 @@ servicio dice quién atiende, y la cita es **provisional** hasta que alguien la 
   nota). Un servicio con **`services.solo_clientes`** solo se reserva a quien la tiene
   (`solo_clientes` si no); `26` devuelve las dos marcas del servicio. El **trato** (tú/usted)
   sigue yendo por estar en contactos.
-- Marcador global «Por confirmar» en Citas (`configure-directus-presets.sh`).
+- Marcador global «Por confirmar» en Citas (`configure-directus-presets.sh`), solo de ahora en
+  adelante: una cita pasada ya no se puede confirmar.
 
 #### Patrón clave: lo que el LLM no puede saber, va en `conversation_sessions.state`
 Repetidamente ha aparecido el mismo fallo: un hecho que **solo conoce la capa

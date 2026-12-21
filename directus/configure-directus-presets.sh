@@ -121,7 +121,8 @@ Contactos (contacts):
 
 Marcadores (globales, en el menú de la colección):
   Citas · Por confirmar   las provisionales: «Programada» de un servicio con
-                          «Requiere confirmación», la más próxima primero
+                          «Requiere confirmación», de ahora en adelante,
+                          la más próxima primero
   Tareas · Completadas    lo último cambiado, primero
   Tareas · Canceladas     lo último cambiado, primero
 
@@ -331,6 +332,8 @@ const marcadores = [
     filter: { _and: [
       { status: { _eq: 'scheduled' } },
       { service_id: { requires_confirmation: { _eq: true } } },
+      // Una cita que ya pasó no se puede confirmar: se quedaría aquí para siempre.
+      { start_at: { _gte: '$NOW' } },
     ] },
   },
   // Lo que ya no está en la lista de Tareas, que solo enseña las pendientes. Las mismas
