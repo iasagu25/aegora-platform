@@ -407,6 +407,26 @@ const displaysDeCampo = [
     display: 'related-values',
     display_options: { template: '{{first_name}} {{last_name}}' },
   },
+  // La cita por el nombre del servicio, y la nota por el de su responsable: en «Por
+  // confirmar» y en cualquier tabla salían los UUID.
+  ...['service_id', 'location_id', 'calendar_id'].map((field) => ({
+    collection: 'appointments',
+    field,
+    display: 'related-values',
+    display_options: { template: '{{name}}' },
+  })),
+  {
+    collection: 'tasks',
+    field: 'assignee_id',
+    display: 'related-values',
+    display_options: { template: '{{first_name}} {{last_name}}' },
+  },
+  {
+    collection: 'conversation_messages',
+    field: 'session_id',
+    display: 'related-values',
+    display_options: { template: '{{session_key}}' },
+  },
   // De qué nota es cada documento recibido.
   {
     collection: 'documentos_recibidos',

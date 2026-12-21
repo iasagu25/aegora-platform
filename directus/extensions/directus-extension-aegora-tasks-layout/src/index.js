@@ -19,6 +19,7 @@ export default {
       collection,
       filter,
       filterSystem,
+      layoutQuery,
       search,
     } = toRefs(props);
 
@@ -48,12 +49,13 @@ export default {
 
     // Por prioridad (1 urgente ... 4 baja; el número lo pone la base de datos, ver
     // directus/sql/tasks-prioridad-orden.sql) y, dentro de cada una, lo que antes vence.
-    // Sin fecha, al final de su prioridad.
-    const sort = ref([
-      'priority_order',
-      'due_at',
-      '-created_at',
-    ]);
+    // Sin fecha, al final de su prioridad. Un marcador puede traer otro orden en su
+    // `layout_query`: «Completadas» y «Canceladas» van por último cambio.
+    const ORDEN = ['priority_order', 'due_at', '-created_at'];
+    const sort = computed(() => {
+      const propio = layoutQuery?.value?.sort;
+      return Array.isArray(propio) && propio.length > 0 ? propio : ORDEN;
+    });
 
     const combinedFilter = computed(() => {
       const parts = [

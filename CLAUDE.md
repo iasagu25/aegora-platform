@@ -159,7 +159,9 @@ página cargada. Consecuencia aceptada: una `normal` vencida sale debajo de una 
 plazo; la tarjeta la marca en rojo igual.
 
 **La lista enseña solo las pendientes** (filtro en el preset global): completadas y canceladas
-están en los marcadores «Completadas» y «Canceladas», bajo Tareas en el menú.
+están en los marcadores «Completadas» y «Canceladas», bajo Tareas en el menú, con las mismas
+tarjetas pero por último cambio: el layout usa el `sort` del `layout_query` del marcador si lo
+trae.
 
 Ojo también: el layout tiene que exponer `refresh` desde `setup()` o el auto-refresco de
 Directus (`directus_presets.refresh_interval`) no hace nada — el temporizador corre sin

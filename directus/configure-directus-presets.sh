@@ -333,18 +333,16 @@ const marcadores = [
       { service_id: { requires_confirmation: { _eq: true } } },
     ] },
   },
-  // Lo que ya no está en la lista de Tareas, que solo enseña las pendientes. En tabla y por
-  // último cambio: aquí se viene a buscar algo, no a trabajar.
+  // Lo que ya no está en la lista de Tareas, que solo enseña las pendientes. Las mismas
+  // tarjetas, pero por último cambio: aquí se viene a buscar algo que ya está cerrado.
   ...[['Completadas', 'completed', 'task_alt'], ['Canceladas', 'cancelled', 'block']].map(
     ([bookmark, estado, icon]) => ({
       collection: 'tasks',
       bookmark,
       icon,
-      layout: 'tabular',
-      layout_query: {
-        tabular: { fields: ['title', 'contact_id', 'assignee_id', 'priority', 'updated_at'], sort: ['-updated_at'] },
-      },
-      layout_options: { tabular: { spacing: 'compact' } },
+      layout: 'aegora-tasks-layout',
+      layout_query: { 'aegora-tasks-layout': { sort: ['-updated_at'] } },
+      layout_options: null,
       filter: { _and: [{ status: { _eq: estado } }] },
     })
   ),
