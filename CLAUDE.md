@@ -1660,9 +1660,10 @@ lo que no es una orden de notas:
   `profesional` y ese compañero no da el servicio, la herramienta lo ignora. Si lo da, la
   propuesta lleva su nombre con apellidos, para que se vea de quién se habla.
 - Siguen mandando las reglas del Booking API: horario, antelación mínima y huecos ocupados.
-- Se prueba en `dev`, que no tiene número de Meta, con `n8n/simular-eco-whatsapp.sh --tenant dev
-  --entrante --telefono <el de un empleado> --texto "..." --apply`: la respuesta se lee en la
-  bandeja, en `fallido` porque Meta no la entrega. Ahí el aviso al cliente también falla siempre.
+- El número de prueba de Meta de `dev` caduca a los ~90 días (el actual, hacia el 21/mar/2027).
+  Cuando caduque se sigue probando con `n8n/simular-eco-whatsapp.sh --tenant dev --entrante
+  --telefono <el de un empleado> --texto "..." --apply`: la respuesta se lee en la bandeja, en
+  `fallido` porque Meta no la entrega.
 
 **Con la ventana abierta, el texto de la plantilla va como mensaje normal** (11/dic/2026, en
 prueba en `dev`). Lo decide `WHATSAPP · Enviar plantilla`, por el que pasan todos los
