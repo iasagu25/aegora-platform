@@ -132,6 +132,10 @@ AJUSTES_TENANT = {
     # correo`), con los archivos adjuntos. Uno o varios, separados por comas. Vacío = sin
     # copia: el archivo se guarda igual en el panel, con su nota.
     "documentos_email": ("__DOCUMENTOS_EMAIL__", "DOCUMENTOS_EMAIL", ""),
+    # Paquete premium: el empleado gestiona las citas de los clientes desde su WhatsApp
+    # (`EMPLEADO · WhatsApp` -> `AGENT · Empleado`). Solo "true" lo enciende; sin él, el
+    # empleado sigue teniendo sus notas, que van sin modelo de IA.
+    "citas_empleado": ("__EMPLEADO_CITAS__", "EMPLEADO_CITAS", "false"),
 }
 
 # Formas que delatan un secreto aunque el campo no esté en la lista de arriba.

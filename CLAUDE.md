@@ -1635,6 +1635,10 @@ lo que no es una orden de notas:
       -> ver_citas / crear_cita / mover_cita / cancelar_cita = `EMPLEADO · TOOL · Citas`
       -> consultar_disponibilidad = `LUCÍA · TOOL · Disponibilidad`, la misma de los clientes
 
+- **Solo paquete premium: `EMPLEADO_CITAS=true` en `tenant.env`** (ajuste de `AJUSTES_TENANT`,
+  apagado por defecto). Sin él no se llama nunca al agente ni se ofrece: el empleado sigue con sus
+  notas y, si pide otra cosa, se le dice que lo haga en el panel y se le manda la lista. Se
+  enciende con `set-tenant-config.sh` y un render, **antes** del `--apply` del release.
 - **Nada se escribe sin un sí en el mensaje de ESE turno**, y lo comprueba la herramienta con el
   texto del empleado, no el modelo. Un sí a secas (con o sin "sin avisar"); "vale, cancela la de
   Paco" es una petición y "sí, pero a las 11" cambia la propuesta: en los dos casos se vuelve a

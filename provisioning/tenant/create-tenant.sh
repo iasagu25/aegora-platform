@@ -829,6 +829,9 @@ write_env "$TENANT_ENV" "AVISO_RESERVAS_EMAIL" ""
 # `DOCUMENTOS_EMAIL`: a quién se manda copia, con los archivos, de lo que los clientes envían
 # por WhatsApp. Vacío = sin copia (se guarda igual en el panel, con su nota).
 write_env "$TENANT_ENV" "DOCUMENTOS_EMAIL" ""
+# `EMPLEADO_CITAS`: paquete PREMIUM. Con `true`, los empleados ven, crean, mueven y cancelan
+# las citas de los clientes escribiendo desde su WhatsApp. Sin él, solo sus notas.
+write_env "$TENANT_ENV" "EMPLEADO_CITAS" "false"
 
 write_env "$TENANT_ENV" "BASE_DOMAIN" "$BASE_DOMAIN"
 
