@@ -1,0 +1,1453 @@
+{
+  "id": "aegoraEmpleadoToolCitas",
+  "name": "EMPLEADO · TOOL · Citas",
+  "nodes": [
+    {
+      "id": "etc-01",
+      "name": "When Executed by Agent",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "accion"
+            },
+            {
+              "name": "cliente"
+            },
+            {
+              "name": "servicio"
+            },
+            {
+              "name": "fecha"
+            },
+            {
+              "name": "fecha_hasta"
+            },
+            {
+              "name": "hora"
+            },
+            {
+              "name": "fecha_nueva"
+            },
+            {
+              "name": "hora_nueva"
+            },
+            {
+              "name": "profesional"
+            },
+            {
+              "name": "telefono_cliente"
+            },
+            {
+              "name": "empresa"
+            },
+            {
+              "name": "notas"
+            },
+            {
+              "name": "confirmado"
+            },
+            {
+              "name": "avisar"
+            },
+            {
+              "name": "texto_empleado"
+            },
+            {
+              "name": "empleado_id"
+            },
+            {
+              "name": "empleado_nombre"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "etc-02",
+      "name": "Config (editar por tenant)",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        200,
+        0
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": true,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "etc-k0",
+              "name": "directus_base_url",
+              "type": "string",
+              "value": "__DIRECTUS_BASE_URL__"
+            },
+            {
+              "id": "etc-k1",
+              "name": "booking_base_url",
+              "type": "string",
+              "value": "__BOOKING_BASE_URL__"
+            },
+            {
+              "id": "etc-k2",
+              "name": "tenant_timezone",
+              "type": "string",
+              "value": "Europe/Madrid"
+            },
+            {
+              "id": "etc-k3",
+              "name": "pedir_empresa",
+              "type": "string",
+              "value": "__CONTACTO_PEDIR_EMPRESA__"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "etc-03",
+      "name": "Code · Entrada",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        400,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// Qué quiere hacer el empleado con las citas del negocio. `empleado_id` y `texto_empleado`\n// los pone el flujo, no el modelo: el primero sale del número desde el que escribe, y el\n// segundo es su mensaje tal cual, que es lo que decide si hay un sí.\nconst i = $json ?? {};\nconst clean = v => (v === undefined || v === null) ? '' : String(v).trim();\nconst fin = (o) => [{ json: { _error: true, ok: false, ...o } }];\nconst tz = clean(i.tenant_timezone) || 'Europe/Madrid';\nconst accion = clean(i.accion);\nconst esFecha = s => /^\\d{4}-\\d{2}-\\d{2}$/.test(s) && DateTime.fromISO(s, { zone: tz }).isValid;\nconst hhmm = s => { const m = clean(s).match(/^(\\d{1,2}):(\\d{2})$/); return m ? `${m[1].padStart(2, '0')}:${m[2]}` : clean(s); };\nconst esHora = s => /^([01]\\d|2[0-3]):[0-5]\\d$/.test(s);\n\nconst fecha = clean(i.fecha), hora = hhmm(i.hora);\nconst fecha_nueva = clean(i.fecha_nueva), hora_nueva = hhmm(i.hora_nueva);\nconst cliente = clean(i.cliente);\nif ((fecha && !esFecha(fecha)) || (fecha_nueva && !esFecha(fecha_nueva))\n    || (hora && !esHora(hora)) || (hora_nueva && !esHora(hora_nueva))) {\n  return fin({ motivo: 'fecha_u_hora_invalida', detalle: 'Las fechas van en YYYY-MM-DD y las horas en HH:mm.' });\n}\n\nconst hoy = DateTime.now().setZone(tz).startOf('day');\nlet desde = hoy, hasta = hoy.plus({ days: 180 }).endOf('day');\nif (accion === 'ver') {\n  if (fecha || !cliente) {\n    desde = fecha ? DateTime.fromISO(fecha, { zone: tz }) : hoy;\n    const h = clean(i.fecha_hasta);\n    hasta = (esFecha(h) ? DateTime.fromISO(h, { zone: tz }) : desde).endOf('day');\n    if (hasta < desde) hasta = desde.endOf('day');\n  }\n} else if (accion === 'crear') {\n  const falta = [];\n  if (!cliente) falta.push('cliente');\n  if (!fecha) falta.push('fecha');\n  if (!hora) falta.push('hora');\n  if (falta.length) return fin({ motivo: 'faltan_datos', falta });\n} else if (accion === 'mover' || accion === 'cancelar') {\n  const falta = [];\n  if (!cliente && !fecha) falta.push('cliente o día de la cita');\n  if (accion === 'mover' && !fecha_nueva) falta.push('día nuevo');\n  if (accion === 'mover' && !hora_nueva) falta.push('hora nueva');\n  if (falta.length) return fin({ motivo: 'faltan_datos', falta });\n} else {\n  return fin({ motivo: 'accion_desconocida' });\n}\n\n// --- ¿Ha dicho que sí EN ESTE MENSAJE? Lo decide su texto, no el modelo, que podría\n// llamar con `confirmado: true` sin haber preguntado. Solo vale un sí a secas (con o sin\n// \"avísale\" / \"sin avisar\"): \"vale, cancela la de Paco del jueves\" es una petición, y\n// \"sí, pero a las 11\" cambia la propuesta. En los dos casos se vuelve a preguntar.\nconst texto = clean(i.texto_empleado);\nconst plano = texto.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()\n  .replace(/[^a-z0-9\\s]/g, ' ').replace(/\\s+/g, ' ').trim();\n// \"sin avisar\", \"no le avises\", \"no hace falta que le avises\", \"ya le aviso yo\", \"ya lo sabe\".\nconst NO_AVISAR = /\\b(sin (avisar\\w*|aviso|decir\\w*( nada)?)|no (hace falta |es necesario |quiero )?(que )?(le |les |lo |la )?(avis\\w+|digas( nada)?|mandes( nada)?|escribas( nada)?|envies( nada)?)|(ya |yo )(se )?(le |les |lo |la )?(aviso|avise|avisare|avisamos|he avisado|hemos avisado|esta avisad[oa]|sabe)( yo)?|(le |les |lo |la )aviso yo)\\b/;\nconst SI_AVISAR = /\\b(avisa|avisale|avisales|avisalo|avisala|que le avises|con aviso)\\b/;\nconst resto = plano.replace(NO_AVISAR, ' ').replace(SI_AVISAR, ' ')\n  .replace(/\\b(pero|y|mejor|tambien|por favor|porfa|gracias|lucia|eso|esa|asi|todo|bien|muy|le|a|cliente|el|la)\\b/g, ' ')\n  .replace(/\\s+/g, ' ').trim();\nconst SI = /^(si|sip|vale|ok|okey|okay|claro|confirmo|confirmado|confirmada|confirma|confirmala|correcto|adelante|de acuerdo|perfecto|exacto|hazlo|venga|es|por supuesto|afirmativo|dale|genial|muevela|cancelala|anulala|creala|ponla|ponsela|apuntala|apuntalo|reservala|cambiala)\\b/;\nconst sobra = resto.split(' ').filter(p => p && !new RegExp(SI.source + '$').test(p) && !['de', 'acuerdo', 'por', 'supuesto'].includes(p));\nconst empieza_si = SI.test(resto) || /^\\s*(👍|👌|✅|🆗)/u.test(texto.replace(/^\\u{1F3A4}\\s*/u, ''));\nconst CAMBIA = /\\d|\\b(no|lunes|martes|miercoles|jueves|viernes|sabado|domingo|manana|hoy|tarde|espera|cambia|cancela|anula|mueve|crea|reserva|pon|otra|otro)\\b/;\nconst ha_dicho_si = empieza_si && sobra.length <= 1 && !CAMBIA.test(resto);\n\n// Avisar al cliente es lo normal. Se deja de avisar si lo dice el empleado, en este\n// mensaje o en uno anterior (ahí lo recuerda el modelo en `avisar`).\nlet avisar = clean(i.avisar).toLowerCase() !== 'false';\nif (NO_AVISAR.test(plano)) avisar = false;\nelse if (SI_AVISAR.test(plano)) avisar = true;\n\nconst quien = clean(i.profesional);\nreturn [{ json: {\n  _error: false, accion, tz, cliente, fecha, hora, fecha_nueva, hora_nueva,\n  servicio: clean(i.servicio),\n  // \"ver\" sin decir de quién: las suyas, salvo que pregunte por un cliente.\n  profesional: quien || (accion === 'ver' ? (cliente ? 'todas' : 'mias') : ''),\n  telefono_cliente: clean(i.telefono_cliente), empresa: clean(i.empresa), notas: clean(i.notas),\n  pedir_empresa: clean(i.pedir_empresa) === 'true',\n  desde: desde.toUTC().toISO(), hasta: hasta.toUTC().toISO(),\n  empleado_id: clean(i.empleado_id), empleado_nombre: clean(i.empleado_nombre),\n  directus_base_url: clean(i.directus_base_url), booking_base_url: clean(i.booking_base_url),\n  texto_empleado: texto,\n  confirmado: clean(i.confirmado).toLowerCase() === 'true' && ha_dicho_si,\n  avisar,\n} }];"
+      }
+    },
+    {
+      "id": "etc-04",
+      "name": "¿Entrada válida?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        600,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "etc-c4",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "leftValue": "={{ $json._error !== true }}",
+              "rightValue": ""
+            }
+          ]
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "etc-05",
+      "name": "Code · Error entrada",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        800,
+        200
+      ],
+      "parameters": {
+        "jsCode": "const { _error, ...salida } = $json;\nreturn [{ json: salida }];"
+      }
+    },
+    {
+      "id": "etc-06",
+      "name": "HTTP · Contactos",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        800,
+        0
+      ],
+      "parameters": {
+        "url": "={{ $('Code · Entrada').first().json.directus_base_url }}/items/contacts",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "specifyQuery": "json",
+        "jsonQuery": "={{ JSON.stringify($('Code · Entrada').first().json.accion === 'crear' ? { fields: 'id,first_name,last_name,company,status,phones.phone_normalized,phones.phone_number,phones.is_primary,phones.can_whatsapp', limit: -1 } : { fields: 'id', limit: 1, filter: JSON.stringify({ id: { _eq: '00000000-0000-4000-8000-000000000000' } }) }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "fullResponse": true
+            }
+          }
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "__CRED_DIRECTUS__",
+          "name": "Directus"
+        }
+      }
+    },
+    {
+      "id": "etc-07",
+      "name": "HTTP · Citas",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1000,
+        0
+      ],
+      "parameters": {
+        "url": "={{ $('Code · Entrada').first().json.directus_base_url }}/items/appointments",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "specifyQuery": "json",
+        "jsonQuery": "={{ JSON.stringify($('Code · Entrada').first().json.accion === 'crear' ? { fields: 'id', limit: 1, filter: JSON.stringify({ id: { _eq: '00000000-0000-4000-8000-000000000000' } }) } : { fields: 'id,start_at,status,service_id.id,service_id.name,service_id.requires_confirmation,contact_id.id,contact_id.first_name,contact_id.last_name,contact_id.company,contact_id.status,contact_id.phones.phone_normalized,contact_id.phones.phone_number,contact_id.phones.is_primary,contact_id.phones.can_whatsapp,recursos.role,recursos.resource_id.id,recursos.resource_id.name,recursos.resource_id.employee_id.id,recursos.resource_id.employee_id.first_name,recursos.resource_id.employee_id.last_name', sort: 'start_at', limit: -1, filter: JSON.stringify({ status: { _in: ['scheduled', 'confirmed'] }, start_at: { _between: [$('Code · Entrada').first().json.desde, $('Code · Entrada').first().json.hasta] } }) }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "fullResponse": true
+            }
+          }
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "__CRED_DIRECTUS__",
+          "name": "Directus"
+        }
+      }
+    },
+    {
+      "id": "etc-08",
+      "name": "Code · Plan",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1200,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// Localiza al cliente o la cita y dice qué paso toca. Nada se escribe aquí. Lo que lee el\n// agente nunca lleva identificadores ni el teléfono del cliente: el móvil del empleado suele\n// ser el personal, y un número en el chat se pulsa sin querer (decidido el 11/dic/2026).\nconst inp = $('Code · Entrada').first().json;\nconst tz = inp.tz;\nconst fin = (o) => [{ json: { _paso: 'fin', salida: o } }];\nconst leer = (nombre) => {\n  const r = $(nombre).first().json ?? {};\n  return (r.statusCode >= 200 && r.statusCode < 300 && r.body && Array.isArray(r.body.data)) ? r.body.data : null;\n};\nconst contactos = leer('HTTP · Contactos');\nconst citas = leer('HTTP · Citas');\nif (!contactos || !citas) return fin({ ok: false, motivo: 'error_consulta', detalle: 'Directus no devolvió los datos.' });\n\nconst txt = v => (v === undefined || v === null) ? '' : String(v).trim();\nconst plano = s => txt(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()\n  .replace(/[^a-z0-9\\s]/g, ' ').replace(/\\s+/g, ' ').trim();\nconst dig = v => { let d = txt(v).replace(/\\D/g, ''); if (d.startsWith('00')) d = d.slice(2);\n  return /^[6789]\\d{8}$/.test(d) ? '34' + d : d; };\nconst telefonos = c => ((c && c.phones) || []).map(p => ({ ...p, _d: dig(p.phone_normalized || p.phone_number) })).filter(p => p._d);\nconst nombreDe = c => c ? [txt(c.first_name), txt(c.last_name)].filter(Boolean).join(' ') : '';\nconst etiqueta = c => { if (!c) return 'sin cliente'; const n = nombreDe(c);\n  return c.company ? (n ? `${n} (${txt(c.company)})` : txt(c.company)) : (n || 'sin nombre'); };\n// A qué número se le avisa: mismo criterio que el recordatorio (un fijo español no tiene\n// WhatsApp salvo que la ficha diga lo contrario).\nconst movilDe = c => { const orden = p => (p.can_whatsapp === true ? 0 : 2) + (p.is_primary === true ? 0 : 1);\n  const v = telefonos(c).filter(p => p.can_whatsapp === true || !/^34[89]\\d{8}$/.test(p._d)).sort((a, b) => orden(a) - orden(b));\n  return v.length ? v[0]._d : ''; };\n\n// --- Buscar a una persona por lo que haya escrito el empleado: todas las palabras tienen que\n// ser el principio de alguna palabra de su nombre, apellidos o empresa, sin tildes. No se le\n// pide a Directus porque sus filtros SÍ distinguen tildes (\"garcia\" no encontraba a García).\nconst VACIAS = new Set(['de', 'del', 'la', 'las', 'el', 'los', 'y', 'don', 'dona', 'sr', 'sra', 'senor', 'senora',\n  'cita', 'cliente', 'tel', 'telefono', 'acabado', 'en', 'empresa', 'sl', 'sa']);\nconst palabras = s => plano(s).split(' ').filter(p => p && !VACIAS.has(p));\nconst casaPalabra = (c, p) => {\n  if (/^\\d{3,}$/.test(p) && telefonos(c).some(t => t._d.endsWith(p))) return true;\n  return plano([c.first_name, c.last_name, c.company].map(txt).join(' ')).split(' ').some(h => h.startsWith(p));\n};\nconst buscar = (lista, q) => {\n  const soloNum = q.replace(/[\\s+().-]/g, '');\n  if (/^\\d{6,}$/.test(soloNum)) return lista.filter(c => telefonos(c).some(t => t._d.endsWith(dig(soloNum))));\n  const ps = palabras(q);\n  if (!ps.length) return [];\n  const hits = lista.filter(c => ps.every(p => casaPalabra(c, p)));\n  const exactos = hits.filter(c => plano(nombreDe(c)) === plano(q) || plano(etiqueta(c)) === plano(q));\n  return exactos.length === 1 ? exactos : hits;\n};\n// Dos fichas con el mismo nombre se distinguen por el final del teléfono, nunca entero.\nconst opciones = lista => lista.slice(0, 8).map(c => {\n  const e = etiqueta(c);\n  const repetida = lista.filter(x => etiqueta(x) === e).length > 1;\n  const t = telefonos(c)[0];\n  return repetida ? `${e}, ${t ? 'tel. acabado en ' + t._d.slice(-3) : 'sin teléfono'}` : e;\n});\n\n// --- Citas tal y como las ve el agente.\nconst local = iso => DateTime.fromISO(iso).setZone(tz).setLocale('es');\nconst quienAtiende = a => { const r = (a.recursos || []).find(x => x.role === 'primary') || {};\n  const rec = r.resource_id || {}; return { resource_id: rec.id || '', emp: rec.employee_id || null }; };\nconst resumen = a => { const d = local(a.start_at); const { emp } = quienAtiende(a);\n  return { fecha: d.toFormat('yyyy-LL-dd'), fecha_label: d.toFormat(\"cccc d 'de' LLLL\"), hora: d.toFormat('HH:mm'),\n    servicio: (a.service_id && a.service_id.name) || null, cliente: etiqueta(a.contact_id),\n    atiende: (emp && emp.first_name) || null,\n    ...(a.status === 'scheduled' && a.service_id && a.service_id.requires_confirmation === true ? { pendiente_confirmar: true } : {}) }; };\nconst delCliente = lista => { if (!inp.cliente) return lista;\n  const unicos = [...new Map(lista.filter(a => a.contact_id).map(a => [a.contact_id.id, a.contact_id])).values()];\n  const ids = new Set(buscar(unicos, inp.cliente).map(c => c.id));\n  return lista.filter(a => a.contact_id && ids.has(a.contact_id.id)); };\nconst esDe = (a, quien) => { const { emp } = quienAtiende(a); if (!emp) return false;\n  const n = plano([emp.first_name, emp.last_name].map(txt).join(' ')).split(' ');\n  return palabras(quien).length > 0 && palabras(quien).every(p => n.includes(p)); };\n\nif (inp.accion === 'ver') {\n  const base = delCliente(citas);\n  const q = plano(inp.profesional);\n  const mias = q === 'mias' || q === 'mis citas';\n  const todas = q === 'todas' || q === 'todos';\n  const sel = todas ? base : base.filter(a => mias ? ((quienAtiende(a).emp || {}).id === inp.empleado_id) : esDe(a, inp.profesional));\n  return fin({ ok: true, de_quien: mias ? 'las tuyas' : (todas ? 'todo el negocio' : inp.profesional),\n    total: sel.length, citas: sel.slice(0, 30).map(resumen),\n    ...(sel.length > 30 ? { aviso: 'Solo van las 30 primeras.' } : {}),\n    ...(todas ? {} : { otras_del_negocio: base.length - sel.length }) });\n}\n\nif (inp.accion === 'crear') {\n  const esNinguna = /^(ninguna|ninguno|no tiene|sin empresa|particular|a titulo personal)$/.test(plano(inp.empresa));\n  const sigue = (cliente) => [{ json: { _paso: 'crear', cliente } }];\n  const conocido = c => sigue({ nuevo: false, contact_id: c.id, etiqueta: etiqueta(c), movil: movilDe(c) });\n  if (inp.telefono_cliente) {\n    // Con teléfono manda el teléfono: si ya es de alguien, es esa ficha. Y si el nombre no\n    // casa se pregunta: darla de alta le cambiaría el nombre a la persona que ya existe.\n    const d = dig(inp.telefono_cliente);\n    // `01 · CONTACT · Upsert` solo sabe dar de alta teléfonos españoles.\n    if (!/^34[6789]\\d{8}$/.test(d)) return fin({ ok: false, motivo: 'telefono_invalido', detalle: 'Tiene que ser un teléfono español de 9 cifras.' });\n    const duenos = contactos.filter(c => telefonos(c).some(t => t._d === d));\n    const mismos = buscar(duenos, inp.cliente);\n    if (mismos.length === 1) return conocido(mismos[0]);\n    if (duenos.length) return fin({ ok: false, motivo: 'telefono_de_otro_contacto', opciones: opciones(duenos) });\n    if (inp.pedir_empresa && !inp.empresa) return fin({ ok: false, motivo: 'cliente_no_encontrado', falta: ['empresa'] });\n    const partes = inp.cliente.replace(/\\s*\\(.*\\)\\s*$/, '').split(/\\s+/).filter(Boolean);\n    const empresa = esNinguna ? '' : inp.empresa;\n    return sigue({ nuevo: true, contact_id: '', first_name: partes[0] || '', last_name: partes.slice(1).join(' '), empresa,\n      telefono: d, etiqueta: partes.join(' ') + (empresa ? ` (${empresa})` : ''),\n      movil: /^34[89]\\d{8}$/.test(d) ? '' : d });\n  }\n  const activos = contactos.filter(c => c.status !== 'inactive');\n  const hits = buscar(activos, inp.cliente);\n  if (hits.length === 1) return conocido(hits[0]);\n  if (hits.length > 1) return fin({ ok: false, motivo: 'varios_clientes', opciones: opciones(hits), total: hits.length });\n  const ps = palabras(inp.cliente);\n  const parecidos = activos.filter(c => ps.some(p => p.length > 2 && casaPalabra(c, p)));\n  return fin({ ok: false, motivo: 'cliente_no_encontrado', parecidos: opciones(parecidos),\n    falta: ['telefono_cliente', ...(inp.pedir_empresa && !inp.empresa ? ['empresa'] : [])] });\n}\n\n// --- Mover o cancelar: UNA cita, o se pregunta. Nunca \"la más parecida\".\nconst suyas = delCliente(citas);\nif (inp.cliente && !suyas.length) return fin({ ok: false, motivo: 'sin_citas_de_ese_cliente', cliente: inp.cliente });\nconst conProf = inp.profesional ? suyas.filter(a => esDe(a, inp.profesional)) : suyas;\nconst delDia = inp.fecha ? conProf.filter(a => local(a.start_at).toFormat('yyyy-LL-dd') === inp.fecha) : conProf;\nconst sel = inp.hora ? delDia.filter(a => local(a.start_at).toFormat('HH:mm') === inp.hora) : delDia;\nif (!sel.length) {\n  const otras = delDia.length ? delDia : (inp.cliente ? suyas : []);\n  return fin({ ok: false, motivo: 'no_hay_esa_cita', citas: otras.slice(0, 10).map(resumen) });\n}\nif (sel.length > 1) return fin({ ok: false, motivo: 'varias_citas', citas: sel.slice(0, 10).map(resumen), total: sel.length });\nconst a = sel[0];\nconst cita = resumen(a);\nconst comun = { appointment_id: a.id, cita, pasada: local(a.start_at) < DateTime.now(),\n  cliente: { nuevo: false, contact_id: (a.contact_id && a.contact_id.id) || '', etiqueta: cita.cliente, movil: movilDe(a.contact_id) } };\nif (inp.accion === 'cancelar') return [{ json: { _paso: 'cancelar', ...comun } }];\nif (cita.fecha === inp.fecha_nueva && cita.hora === inp.hora_nueva) return fin({ ok: false, motivo: 'ya_esta_a_esa_hora', cita });\nif (!a.service_id) return fin({ ok: false, motivo: 'error_mover', detalle: 'La cita no tiene servicio.' });\n// `service_id`, `resource_id`, `fecha` y `excluir` son lo que consulta `Execute · Availability`.\nreturn [{ json: { _paso: 'mover', ...comun, service_id: a.service_id.id, resource_id: quienAtiende(a).resource_id,\n  fecha: inp.fecha_nueva, excluir: a.id } }];"
+      }
+    },
+    {
+      "id": "etc-09",
+      "name": "¿Ya hay respuesta?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1400,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "etc-c9",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "leftValue": "={{ $json._paso === 'fin' }}",
+              "rightValue": ""
+            }
+          ]
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "etc-10",
+      "name": "Code · Fin",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1600,
+        -200
+      ],
+      "parameters": {
+        "jsCode": "return [{ json: $json.salida }];"
+      }
+    },
+    {
+      "id": "etc-11",
+      "name": "¿Cita nueva?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1600,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "etc-c11",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "leftValue": "={{ $json._paso === 'crear' }}",
+              "rightValue": ""
+            }
+          ]
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "etc-12",
+      "name": "Execute · 26 Resolve Service",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1800,
+        -100
+      ],
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "aegoraToolResolveService",
+          "mode": "id"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "service_query": "={{ $('Code · Entrada').first().json.servicio }}",
+            "service_id": "",
+            "directus_base_url": "={{ $('Code · Entrada').first().json.directus_base_url }}",
+            "texto_cliente": "={{ $('Code · Entrada').first().json.texto_empleado }}"
+          },
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "etc-13",
+      "name": "¿Servicio único?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2000,
+        -100
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "etc-c13",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "leftValue": "={{ $json.status === 'single' }}",
+              "rightValue": ""
+            }
+          ]
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "etc-14",
+      "name": "Code · Servicio ambiguo",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2200,
+        -300
+      ],
+      "parameters": {
+        "jsCode": "const r = $json ?? {};\nreturn [{ json: r.status === 'multiple'\n  ? { ok: false, motivo: 'varios_servicios', opciones: (r.candidates || []).map(c => c.name) }\n  : { ok: false, motivo: 'servicio_desconocido' } }];"
+      }
+    },
+    {
+      "id": "etc-15",
+      "name": "HTTP · Quién da el servicio",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        2200,
+        -100
+      ],
+      "parameters": {
+        "url": "={{ $('Code · Entrada').first().json.directus_base_url }}/items/service_resources",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "specifyQuery": "json",
+        "jsonQuery": "={{ JSON.stringify({ 'filter[service_id][_eq]': $json.service_id, fields: 'resource_id.id,resource_id.name,resource_id.active,resource_id.employee_id.id,resource_id.employee_id.first_name,resource_id.employee_id.last_name', limit: 100 }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "fullResponse": true
+            }
+          }
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "__CRED_DIRECTUS__",
+          "name": "Directus"
+        }
+      }
+    },
+    {
+      "id": "etc-16",
+      "name": "Code · Con quién",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2400,
+        -100
+      ],
+      "parameters": {
+        "jsCode": "// Con quién se pone la cita nueva: con quien diga el empleado; si no dice nadie, con él\n// mismo si da ese servicio; y si no lo da, con quien esté libre (lo elige el Booking API).\nconst inp = $('Code · Entrada').first().json;\nconst svc = $('Execute · 26 Resolve Service').first().json;\nconst r = $json ?? {};\nif (!(r.statusCode >= 200 && r.statusCode < 300 && r.body && Array.isArray(r.body.data))) {\n  return [{ json: { _vale: false, ok: false, motivo: 'error_consulta', detalle: 'No se pudo leer quién da el servicio.' } }];\n}\nconst plano = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();\nconst pool = r.body.data.map(f => f.resource_id).filter(x => x && x.active !== false).map(x => ({\n  id: x.id, emp_id: (x.employee_id && x.employee_id.id) || null,\n  corto: (x.employee_id && x.employee_id.first_name) || x.name,\n  nombre: x.employee_id ? [x.employee_id.first_name, x.employee_id.last_name].filter(Boolean).join(' ') : x.name,\n  persona: Boolean(x.employee_id) }));\nconst quienes = pool.map(p => p.corto);\nlet elegido = null;\nif (inp.profesional) {\n  const yo = /^(yo|conmigo|mi|mias?)$/.test(plano(inp.profesional));\n  const qs = plano(inp.profesional).split(/\\s+/);\n  const hits = yo ? pool.filter(p => p.emp_id === inp.empleado_id)\n    : pool.filter(p => qs.every(q => plano(p.nombre).split(/\\s+/).includes(q)));\n  if (hits.length > 1) return [{ json: { _vale: false, ok: false, motivo: 'varios_profesionales', opciones: hits.map(p => p.nombre) } }];\n  if (!hits.length) return [{ json: { _vale: false, ok: false, motivo: 'profesional_no_presta_servicio',\n    profesional: inp.profesional, servicio: svc.service_name || null, quienes } }];\n  elegido = hits[0];\n} else {\n  elegido = pool.find(p => p.emp_id && p.emp_id === inp.empleado_id) || null;\n}\nreturn [{ json: { _vale: true, service_id: svc.service_id, fecha: inp.fecha, excluir: '',\n  resource_id: elegido ? elegido.id : '', atiende: elegido && elegido.persona ? elegido.corto : null, pool, quienes } }];"
+      }
+    },
+    {
+      "id": "etc-17",
+      "name": "¿Vale con quién?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2600,
+        -100
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "etc-c17",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "leftValue": "={{ $json._vale }}",
+              "rightValue": ""
+            }
+          ]
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "etc-18",
+      "name": "Code · Con quién no vale",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2800,
+        -300
+      ],
+      "parameters": {
+        "jsCode": "const { _vale, ...salida } = $json;\nreturn [{ json: salida }];"
+      }
+    },
+    {
+      "id": "etc-19",
+      "name": "¿Mover?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1800,
+        200
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "etc-c19",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "leftValue": "={{ $json._paso === 'mover' }}",
+              "rightValue": ""
+            }
+          ]
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "etc-20",
+      "name": "Execute · Availability",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        2800,
+        0
+      ],
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "aegoraApptAvailabilityV1",
+          "mode": "id"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "service_id": "={{ $json.service_id }}",
+            "date": "={{ $json.fecha }}",
+            "timezone": "={{ $('Code · Entrada').first().json.tz }}",
+            "booking_base_url": "={{ $('Code · Entrada').first().json.booking_base_url }}",
+            "location_id": "",
+            "resource_id": "={{ $json.resource_id }}",
+            "exclude_appointment_id": "={{ $json.excluir }}"
+          },
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {}
+      },
+      "onError": "continueRegularOutput",
+      "notes": "Se llega desde Con quién (cita nueva) o desde Plan (mover): los dos sacan los mismos cuatro campos."
+    },
+    {
+      "id": "etc-21",
+      "name": "Code · ¿Hueco libre?",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3000,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// ¿Está libre la hora pedida? Se mira ANTES de preguntar \"¿lo confirmo?\": que diga que sí y\n// contestarle entonces que está ocupado es hacerle trabajar dos veces.\nconst inp = $('Code · Entrada').first().json;\nconst av = $json ?? {};\nconst mover = inp.accion === 'mover';\nconst fecha = mover ? inp.fecha_nueva : inp.fecha;\nconst hora = mover ? inp.hora_nueva : inp.hora;\n// Si la consulta falla se sigue: el Booking API vuelve a comprobarlo al escribir.\nif (av.error) return [{ json: { _libre: true } }];\nconst huecos = (Array.isArray(av.slots) ? av.slots : []).map(s => DateTime.fromISO(s.start_at).setZone(inp.tz).toFormat('HH:mm'));\nif (huecos.includes(hora)) return [{ json: { _libre: true } }];\nconst plan = $('Code · Plan').first().json;\nconst cq = mover ? null : $('Code · Con quién').first().json;\nreturn [{ json: { _libre: false, ok: false, motivo: 'hueco_no_disponible',\n  fecha, fecha_label: DateTime.fromISO(fecha, { zone: inp.tz }).setLocale('es').toFormat(\"cccc d 'de' LLLL\"), hora,\n  agenda_de: mover ? plan.cita.atiende : cq.atiende, huecos_del_dia: huecos,\n  ...(mover ? {} : { quienes: cq.quienes }) } }];"
+      }
+    },
+    {
+      "id": "etc-22",
+      "name": "¿Libre?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        3200,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "etc-c22",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "leftValue": "={{ $json._libre }}",
+              "rightValue": ""
+            }
+          ]
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "etc-23",
+      "name": "Code · No hay hueco",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3400,
+        -200
+      ],
+      "parameters": {
+        "jsCode": "const { _libre, ...salida } = $json;\nreturn [{ json: salida }];"
+      }
+    },
+    {
+      "id": "etc-24",
+      "name": "Code · Propuesta",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3400,
+        100
+      ],
+      "parameters": {
+        "jsCode": "// Lo que se va a hacer, con los datos de verdad: es lo que el empleado confirma y, con su\n// sí, lo que se ejecuta. `aviso` dice qué pasará con el cliente:\n//   se_avisara · sin_avisar (lo ha pedido el empleado) · sin_movil (la ficha no tiene) ·\n//   al_confirmarla (cita provisional: el aviso sale cuando se confirme en el panel) ·\n//   cita_pasada\nconst inp = $('Code · Entrada').first().json;\nconst plan = $('Code · Plan').first().json;\nconst label = f => DateTime.fromISO(f, { zone: inp.tz }).setLocale('es').toFormat(\"cccc d 'de' LLLL\");\nlet cita, antes = null, start_at = null, provisional = false, service_id = null, resource_id = null;\nif (inp.accion === 'crear') {\n  const cq = $('Code · Con quién').first().json;\n  const svc = $('Execute · 26 Resolve Service').first().json;\n  provisional = svc.requires_confirmation === true;\n  service_id = cq.service_id; resource_id = cq.resource_id;\n  start_at = DateTime.fromISO(`${inp.fecha}T${inp.hora}`, { zone: inp.tz }).toISO();\n  cita = { fecha: inp.fecha, fecha_label: label(inp.fecha), hora: inp.hora, servicio: svc.service_name || null,\n    cliente: plan.cliente.etiqueta, atiende: cq.atiende };\n} else if (inp.accion === 'mover') {\n  antes = plan.cita;\n  provisional = antes.pendiente_confirmar === true;\n  start_at = DateTime.fromISO(`${inp.fecha_nueva}T${inp.hora_nueva}`, { zone: inp.tz }).toISO();\n  cita = { ...antes, fecha: inp.fecha_nueva, fecha_label: label(inp.fecha_nueva), hora: inp.hora_nueva };\n} else {\n  cita = plan.cita;\n}\nif (provisional) cita.pendiente_confirmar = true;\nconst movil = plan.cliente.movil;\nconst aviso = provisional ? 'al_confirmarla'\n  : !inp.avisar ? 'sin_avisar'\n  : (inp.accion === 'cancelar' && plan.pasada) ? 'cita_pasada'\n  : !movil ? 'sin_movil' : 'se_avisara';\nreturn [{ json: { _confirmado: inp.confirmado, accion: inp.accion, cita, antes, aviso,\n  cliente_nuevo: plan.cliente.nuevo === true,\n  _i: { start_at, service_id, resource_id, contact_id: plan.cliente.contact_id, appointment_id: plan.appointment_id || '', movil,\n    nuevo: plan.cliente,\n    notas: [inp.notas, inp.accion === 'crear' ? `Creada por ${inp.empleado_nombre || 'un empleado'} desde WhatsApp.` : ''].filter(Boolean).join('\\n'),\n    // Repetir la misma orden no duplica la cita: la resuelve el Booking API.\n    idempotency_key: `empleado:${plan.cliente.contact_id || movil || plan.cliente.telefono || ''}:${service_id}:${start_at}` } } }];"
+      }
+    },
+    {
+      "id": "etc-25",
+      "name": "¿Confirmado?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        3600,
+        100
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "etc-c25",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "leftValue": "={{ $json._confirmado }}",
+              "rightValue": ""
+            }
+          ]
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "etc-26",
+      "name": "Code · Pedir confirmación",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3800,
+        300
+      ],
+      "parameters": {
+        "jsCode": "// Nada escrito todavía: el agente pregunta por ESTO y espera el sí.\nconst { _confirmado, _i, ...p } = $json;\nreturn [{ json: { ok: false, motivo: 'falta_confirmacion', ...p } }];"
+      }
+    },
+    {
+      "id": "etc-27",
+      "name": "¿Crear?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        3800,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "etc-c27",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "leftValue": "={{ $json.accion === 'crear' }}",
+              "rightValue": ""
+            }
+          ]
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "etc-28",
+      "name": "¿Cliente nuevo?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        4000,
+        -200
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "etc-c28",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "leftValue": "={{ $json.cliente_nuevo }}",
+              "rightValue": ""
+            }
+          ]
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "etc-29",
+      "name": "Execute · 01 Contact Upsert",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        4200,
+        -300
+      ],
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "ZRsLhADqrYxOSIge",
+          "mode": "id"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "phone": "={{ $('Code · Propuesta').first().json._i.nuevo.telefono }}",
+            "first_name": "={{ $('Code · Propuesta').first().json._i.nuevo.first_name }}",
+            "last_name": "={{ $('Code · Propuesta').first().json._i.nuevo.last_name }}",
+            "company": "={{ $('Code · Propuesta').first().json._i.nuevo.empresa }}",
+            "email": "",
+            "phone_label": "",
+            "can_whatsapp": "",
+            "source": "empleado"
+          },
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {}
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "etc-30",
+      "name": "Execute · 03 Appointment Create",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        4400,
+        -150
+      ],
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "pE28oSI8VVsSUOsO",
+          "mode": "id"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "contact_id": "={{ $('Code · Propuesta').first().json._i.contact_id || (($('Execute · 01 Contact Upsert').isExecuted && ($('Execute · 01 Contact Upsert').first().json.contact || {}).id) || '') }}",
+            "service_id": "={{ $('Code · Propuesta').first().json._i.service_id }}",
+            "start_at": "={{ $('Code · Propuesta').first().json._i.start_at }}",
+            "primary_resource_id": "={{ $('Code · Propuesta').first().json._i.resource_id || '' }}",
+            "title": "",
+            "notes": "={{ $('Code · Propuesta').first().json._i.notas }}",
+            "source": "manual",
+            "idempotency_key": "={{ $('Code · Propuesta').first().json._i.idempotency_key }}"
+          },
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {}
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "etc-31",
+      "name": "¿Mover la cita?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        4000,
+        100
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "etc-c31",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "leftValue": "={{ $json.accion === 'mover' }}",
+              "rightValue": ""
+            }
+          ]
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "etc-32",
+      "name": "Execute · 11 Appointment Reschedule",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        4400,
+        50
+      ],
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "yNU7a4Tc327iBxl4",
+          "mode": "id"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "appointment_id": "={{ $('Code · Propuesta').first().json._i.appointment_id }}",
+            "start_at": "={{ $('Code · Propuesta').first().json._i.start_at }}",
+            "end_at": ""
+          },
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {}
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "etc-33",
+      "name": "Execute · 05 Cancelar",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        4400,
+        250
+      ],
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "YM2s2aPgjbOKBP8q",
+          "mode": "id"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "appointment_id": "={{ $('Code · Propuesta').first().json._i.appointment_id }}",
+            "status": "cancelled"
+          },
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {}
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "etc-34",
+      "name": "Code · Resultado",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4600,
+        50
+      ],
+      "parameters": {
+        "jsCode": "// Qué ha pasado de verdad, y si toca avisar al cliente. Un aviso solo sale de algo HECHO.\nconst p = $('Code · Propuesta').first().json;\nconst r = $json ?? {};\nconst HECHO = { crear: 'created', mover: 'rescheduled', cancelar: 'updated' };\nconst ok = r.status === HECHO[p.accion];\nif (!ok) {\n  const err = JSON.stringify([r.error || '', r.message || '']);\n  return [{ json: { _avisar: false, salida: { ok: false,\n    motivo: /slot|conflict|taken|no_free/i.test(err) ? 'hueco_no_disponible' : `error_${p.accion}`,\n    cita: p.cita, detalle: (typeof r.message === 'string' && r.message) || null } } }];\n}\nconst cita = { ...p.cita };\nif (p.accion === 'crear' && !cita.atiende) {\n  const id = r.appointment && r.appointment.primary_resource_id;\n  const q = $('Code · Con quién').first().json.pool.find(x => x.id === id);\n  cita.atiende = q && q.persona ? q.corto : null;\n}\nconst ya = p.accion === 'crear' && r.idempotent === true;\nconst parametros = [cita.servicio, cita.fecha_label, cita.hora];\n// Una plantilla con un hueco es peor que no mandarla.\nconst avisar = !ya && p.aviso === 'se_avisara' && parametros.every(Boolean);\nreturn [{ json: { _avisar: avisar, telefono: p._i.movil,\n  plantilla: p.accion === 'cancelar' ? 'aegora_cita_anulada' : 'aegora_cita_confirmada',\n  parametros: JSON.stringify(parametros),\n  contact_id: p._i.contact_id || (($('Execute · 01 Contact Upsert').isExecuted && ($('Execute · 01 Contact Upsert').first().json.contact || {}).id) || ''),\n  salida: { ok: true, motivo: ya ? 'ya_existia' : { crear: 'creada', mover: 'movida', cancelar: 'cancelada' }[p.accion],\n    cita, ...(p.antes ? { antes: p.antes } : {}), ...(p.cliente_nuevo ? { cliente_nuevo: true } : {}),\n    aviso: ya ? 'no_hace_falta' : p.aviso === 'se_avisara' ? (avisar ? 'se_avisara' : 'aviso_fallido') : p.aviso } } }];"
+      }
+    },
+    {
+      "id": "etc-35",
+      "name": "¿Avisar al cliente?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        4800,
+        50
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "etc-c35",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "leftValue": "={{ $json._avisar }}",
+              "rightValue": ""
+            }
+          ]
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "etc-36",
+      "name": "Execute · Avisar al cliente",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        5000,
+        -50
+      ],
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "aegoraWhatsappPlantilla",
+          "mode": "id"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "telefono": "={{ $json.telefono }}",
+            "plantilla": "={{ $json.plantilla }}",
+            "parametros": "={{ $json.parametros }}",
+            "contact_id": "={{ $json.contact_id }}"
+          },
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {}
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "etc-37",
+      "name": "Code · Salida",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5200,
+        50
+      ],
+      "parameters": {
+        "jsCode": "// Último nodo: lo que devuelve es lo que recibe el agente. Se espera al envío para poder\n// decirle al empleado si el aviso ha salido o si tiene que llamar él.\nconst s = { ...$('Code · Resultado').first().json.salida };\nif ($('Execute · Avisar al cliente').isExecuted) {\n  const r = $('Execute · Avisar al cliente').first().json ?? {};\n  s.aviso = r.enviado === true ? 'avisado' : 'aviso_fallido';\n}\nreturn [{ json: s }];"
+      }
+    }
+  ],
+  "connections": {
+    "When Executed by Agent": {
+      "main": [
+        [
+          {
+            "node": "Config (editar por tenant)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config (editar por tenant)": {
+      "main": [
+        [
+          {
+            "node": "Code · Entrada",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code · Entrada": {
+      "main": [
+        [
+          {
+            "node": "¿Entrada válida?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Entrada válida?": {
+      "main": [
+        [
+          {
+            "node": "HTTP · Contactos",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Code · Error entrada",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP · Contactos": {
+      "main": [
+        [
+          {
+            "node": "HTTP · Citas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP · Citas": {
+      "main": [
+        [
+          {
+            "node": "Code · Plan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code · Plan": {
+      "main": [
+        [
+          {
+            "node": "¿Ya hay respuesta?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Ya hay respuesta?": {
+      "main": [
+        [
+          {
+            "node": "Code · Fin",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "¿Cita nueva?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Cita nueva?": {
+      "main": [
+        [
+          {
+            "node": "Execute · 26 Resolve Service",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "¿Mover?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute · 26 Resolve Service": {
+      "main": [
+        [
+          {
+            "node": "¿Servicio único?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Servicio único?": {
+      "main": [
+        [
+          {
+            "node": "HTTP · Quién da el servicio",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Code · Servicio ambiguo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP · Quién da el servicio": {
+      "main": [
+        [
+          {
+            "node": "Code · Con quién",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code · Con quién": {
+      "main": [
+        [
+          {
+            "node": "¿Vale con quién?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Vale con quién?": {
+      "main": [
+        [
+          {
+            "node": "Execute · Availability",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Code · Con quién no vale",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Mover?": {
+      "main": [
+        [
+          {
+            "node": "Execute · Availability",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Code · Propuesta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute · Availability": {
+      "main": [
+        [
+          {
+            "node": "Code · ¿Hueco libre?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code · ¿Hueco libre?": {
+      "main": [
+        [
+          {
+            "node": "¿Libre?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Libre?": {
+      "main": [
+        [
+          {
+            "node": "Code · Propuesta",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Code · No hay hueco",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code · Propuesta": {
+      "main": [
+        [
+          {
+            "node": "¿Confirmado?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Confirmado?": {
+      "main": [
+        [
+          {
+            "node": "¿Crear?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Code · Pedir confirmación",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Crear?": {
+      "main": [
+        [
+          {
+            "node": "¿Cliente nuevo?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "¿Mover la cita?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Cliente nuevo?": {
+      "main": [
+        [
+          {
+            "node": "Execute · 01 Contact Upsert",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Execute · 03 Appointment Create",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute · 01 Contact Upsert": {
+      "main": [
+        [
+          {
+            "node": "Execute · 03 Appointment Create",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Mover la cita?": {
+      "main": [
+        [
+          {
+            "node": "Execute · 11 Appointment Reschedule",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Execute · 05 Cancelar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute · 03 Appointment Create": {
+      "main": [
+        [
+          {
+            "node": "Code · Resultado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute · 11 Appointment Reschedule": {
+      "main": [
+        [
+          {
+            "node": "Code · Resultado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute · 05 Cancelar": {
+      "main": [
+        [
+          {
+            "node": "Code · Resultado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code · Resultado": {
+      "main": [
+        [
+          {
+            "node": "¿Avisar al cliente?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Avisar al cliente?": {
+      "main": [
+        [
+          {
+            "node": "Execute · Avisar al cliente",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Code · Salida",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute · Avisar al cliente": {
+      "main": [
+        [
+          {
+            "node": "Code · Salida",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Madrid"
+  }
+}

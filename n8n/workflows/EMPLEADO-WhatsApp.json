@@ -126,7 +126,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Qué pide el empleado. Sin modelo de IA a propósito: son tres órdenes y una lista, y una\n// orden mal entendida por un modelo cerraría una nota que no era.\n//   «hecha 2» (o hecho, cerrar, lista, ok...) -> marca como hecha la nota 2 de la ÚLTIMA\n//      lista que se le mandó. El número va contra esa lista guardada, no contra la de\n//      ahora: si entra una nota nueva entre medias, el 2 sigue siendo el que vio.\n//   «deshacer» -> devuelve a pendiente la última que cerró.\n//   cualquier otra cosa -> la lista de sus notas pendientes.\nconst i = $('Mensaje del empleado').first().json;\nconst r = $json ?? {};\nconst fila = ((r.statusCode >= 200 && r.statusCode < 300 && r.body && r.body.data) || [])[0] || null;\nconst state = (fila && fila.state && typeof fila.state === 'object') ? fila.state : {};\nconst emp = (state.empleado && typeof state.empleado === 'object') ? state.empleado : {};\n\n// Un audio llega como «🎤 hecha 2»: se quita lo que no sea letra o número del principio.\nconst t = String(i.texto || '').normalize('NFC').replace(/^[^\\p{L}\\p{N}]+/u, '').trim().toLowerCase();\nconst mCerrar = t.match(/^(?:hecha|hecho|hechas|cerrar|cierra|cerrada|cerrado|lista|listo|terminada|terminado|ok)\\s*(?:la\\s+)?(?:n(?:[ºo°.]|úmero)?\\s*)?(\\d{1,2})\\s*[.!]?$/);\nconst mDeshacer = /^(?:deshacer|deshaz|deshazlo|deshaz la última)\\s*[.!]?$/.test(t);\n\nlet orden = 'listar';\nlet task_id = null;\nlet aviso = '';\nif (mCerrar) {\n  const n = Number(mCerrar[1]);\n  const lista = Array.isArray(emp.lista) ? emp.lista : [];\n  if (n >= 1 && n <= lista.length) { orden = 'cerrar'; task_id = lista[n - 1]; }\n  else aviso = lista.length\n    ? `No tengo la nota ${n} en la última lista que te mandé. Esta es la de ahora:\\n\\n`\n    : 'Primero te mando la lista, y luego me dices el número:\\n\\n';\n} else if (mDeshacer) {\n  if (emp.ultima_cerrada) { orden = 'deshacer'; task_id = emp.ultima_cerrada; }\n  else aviso = 'No hay nada que deshacer. Estas son tus notas pendientes:\\n\\n';\n}\nreturn [{ json: { orden, task_id, aviso, session_id: (fila && fila.id) || null, state, empleado: emp } }];\n"
+        "jsCode": "// Qué pide el empleado. Las notas van sin modelo de IA a propósito: son tres órdenes y una\n// lista, y una orden mal entendida por un modelo cerraría una nota que no era. Lo demás va a\n// `AGENT · Empleado`, que gestiona las citas de los clientes.\n//   «hecha 2» (o hecho, cerrar, lista, ok...) -> marca como hecha la nota 2 de la ÚLTIMA\n//      lista que se le mandó. El número va contra esa lista guardada, no contra la de\n//      ahora: si entra una nota nueva entre medias, el 2 sigue siendo el que vio.\n//   «deshacer» -> devuelve a pendiente la última que cerró.\n//   «notas», un saludo o un archivo -> la lista de sus notas pendientes.\n//   cualquier otra cosa -> al agente (orden `agente`).\nconst i = $('Mensaje del empleado').first().json;\nconst r = $json ?? {};\nconst fila = ((r.statusCode >= 200 && r.statusCode < 300 && r.body && r.body.data) || [])[0] || null;\nconst state = (fila && fila.state && typeof fila.state === 'object') ? fila.state : {};\nconst emp = (state.empleado && typeof state.empleado === 'object') ? state.empleado : {};\n\n// Un audio llega como «🎤 hecha 2»: se quita lo que no sea letra o número del principio.\nconst t = String(i.texto || '').normalize('NFC').replace(/^[^\\p{L}\\p{N}]+/u, '').trim().toLowerCase();\nconst mCerrar = t.match(/^(?:hecha|hecho|hechas|cerrar|cierra|cerrada|cerrado|lista|listo|terminada|terminado|ok)\\s*(?:la\\s+)?(?:n(?:[ºo°.]|úmero)?\\s*)?(\\d{1,2})\\s*[.!]?$/);\n// En mitad de una conversación de citas, «ok 2» o «lista 2» es elegir una opción, no cerrar\n// la nota 2. «hecha 2» sigue cerrándola siempre.\nconst ambigua = /^(?:ok|lista|listo)/.test(t) && emp.ultimo === 'agente';\nconst crudo = String(i.texto || '').trim();\nconst pideNotas = !t || crudo.startsWith('\\u{1F4CE}')\n  || /^(?:(?:mis|las|ver|dame|dime|lista|listado|de|mándame|mandame|enséñame|enseñame)\\s+)*(?:notas|nota|tareas|pendientes|lista)(?:\\s+pendientes)?\\s*[.!?]*$/.test(t)\n  || /^(?:hola|buenas|buenos días|buenos dias|buenas tardes|buenas noches|hey|ayuda|menú|menu)(?:\\s+luc[ií]a)?\\s*[.!?]*$/.test(t);\nconst mDeshacer = /^(?:deshacer|deshaz|deshazlo|deshaz la última)\\s*[.!]?$/.test(t);\n\nlet orden = 'listar';\nlet task_id = null;\nlet aviso = '';\nif (mCerrar && !ambigua) {\n  const n = Number(mCerrar[1]);\n  const lista = Array.isArray(emp.lista) ? emp.lista : [];\n  if (n >= 1 && n <= lista.length) { orden = 'cerrar'; task_id = lista[n - 1]; }\n  else aviso = lista.length\n    ? `No tengo la nota ${n} en la última lista que te mandé. Esta es la de ahora:\\n\\n`\n    : 'Primero te mando la lista, y luego me dices el número:\\n\\n';\n} else if (mDeshacer) {\n  if (emp.ultima_cerrada) { orden = 'deshacer'; task_id = emp.ultima_cerrada; }\n  else aviso = 'No hay nada que deshacer. Estas son tus notas pendientes:\\n\\n';\n} else if (!pideNotas) {\n  orden = 'agente';\n}\nreturn [{ json: { orden, task_id, aviso, session_id: (fila && fila.id) || null, state, empleado: emp } }];\n"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -152,7 +152,7 @@
         },
         "sendQuery": true,
         "specifyQuery": "json",
-        "jsonQuery": "={{ JSON.stringify($json.task_id ? { filter: JSON.stringify({ id: { _eq: $json.task_id } }), limit: 1, fields: 'id,title,status,contact_id.first_name,contact_id.last_name,contact_id.company' } : { filter: JSON.stringify({ status: { _eq: 'pending' }, _or: [{ assignee_id: { _eq: $('Mensaje del empleado').first().json.empleado_id } }, { assignee_id: { _null: true } }] }), limit: 100, fields: 'id,title,description,priority,due_at,created_at,assignee_id,contact_id.first_name,contact_id.last_name,contact_id.company' }) }}"
+        "jsonQuery": "={{ JSON.stringify($('Code · Orden').first().json.task_id ? { filter: JSON.stringify({ id: { _eq: $('Code · Orden').first().json.task_id } }), limit: 1, fields: 'id,title,status,contact_id.first_name,contact_id.last_name,contact_id.company' } : { filter: JSON.stringify({ status: { _eq: 'pending' }, _or: [{ assignee_id: { _eq: $('Mensaje del empleado').first().json.empleado_id } }, { assignee_id: { _null: true } }] }), limit: 100, fields: 'id,title,description,priority,due_at,created_at,assignee_id,contact_id.first_name,contact_id.last_name,contact_id.company' }) }}"
       },
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.4,
@@ -171,7 +171,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const plazoTexto = (iso, tz) => { if (!iso) return 'sin fecha'; const d = DateTime.fromISO(iso).setZone(tz).setLocale('es'); const hoy = DateTime.now().setZone(tz).startOf('day'); const dia = d.startOf('day'); const hora = d.toFormat('HH:mm'); if (+dia === +hoy) return `hoy a las ${hora}`; if (+dia === +hoy.plus({ days: 1 })) return `mañana a las ${hora}`; if (d < hoy) return `${d.toFormat(\"cccc d 'de' LLLL\")} a las ${hora} (vencida)`; return `${d.toFormat(\"cccc d 'de' LLLL\")} a las ${hora}`; };\nconst PRIORIDAD_ES = { low: 'baja', normal: 'normal', high: 'alta', urgent: 'urgente' };\n// Lo que se le contesta, y si hay que cambiar una nota. Nunca lleva el teléfono del\n// cliente: el móvil del empleado suele ser el personal, y pulsar un número en WhatsApp\n// puede acabar llamando o escribiendo al cliente desde su cuenta (decidido 11/dic/2026).\n// Para llamar, el enlace lleva a la nota en el panel.\nconst i = $('Mensaje del empleado').first().json;\nconst cfg = $('Config (editar por tenant)').first().json;\nconst o = $('Code · Orden').first().json;\nconst tz = cfg.tenant_timezone || 'Europe/Madrid';\nconst r = $json ?? {};\nconst ok = r.statusCode >= 200 && r.statusCode < 300;\nconst notas = (ok && r.body && r.body.data) || [];\nif (!ok) throw new Error(`Directus no devolvió las notas (${r.statusCode}): ${JSON.stringify(r.body || {}).slice(0, 300)}`);\n\nconst txt = (v) => (v === undefined || v === null ? '' : String(v).trim());\nconst publico = txt(cfg.webhook_publico);\nconst panel = /^https:\\/\\/lucia\\./.test(publico) ? publico.replace('https://lucia.', 'https://panel.') : '';\nconst enlace = (id) => (panel ? `${panel}/admin/content/tasks/${id}` : '');\nconst quien = (c) => {\n  if (!c) return '';\n  const nombre = [txt(c.first_name), txt(c.last_name)].filter(Boolean).join(' ');\n  return c.company ? (nombre ? `${nombre} (${txt(c.company)})` : txt(c.company)) : nombre;\n};\nconst titulo = (t) => txt(t.title) || 'Sin título';\nconst empNext = { ...o.empleado };\nlet reply = '';\nlet patch = null;\n\nif (o.orden === 'cerrar' || o.orden === 'deshacer') {\n  const t = notas[0];\n  const de = t ? quien(t.contact_id) : '';\n  const nombre = t ? `*${titulo(t)}*${de ? ` (${de})` : ''}` : '';\n  if (!t) {\n    reply = 'Esa nota ya no existe: puede que alguien la haya borrado. Escríbeme cualquier cosa y te mando la lista de nuevo.';\n  } else if (o.orden === 'cerrar') {\n    if (t.status === 'completed') reply = `Esa ya estaba hecha: ${nombre}.`;\n    else if (t.status === 'cancelled') reply = `Esa nota está anulada, no la cierro: ${nombre}.`;\n    else {\n      patch = { status: 'completed', completed_at: new Date().toISOString() };\n      reply = `Hecha: ${nombre}.\\n\\nSi te has equivocado, escribe «deshacer».`;\n      empNext.ultima_cerrada = t.id;\n    }\n  } else {\n    if (t.status !== 'completed') reply = `Esa nota no está marcada como hecha: ${nombre}.`;\n    else {\n      patch = { status: 'pending', completed_at: null };\n      reply = `Vuelve a estar pendiente: ${nombre}.`;\n    }\n    empNext.ultima_cerrada = null;\n  }\n  return [{ json: { orden: o.orden, reply, patch, task_id: t ? t.id : null, empleado_next: empNext } }];\n}\n\n// --- Lista: las suyas y las sin asignar, lo más urgente primero.\nconst RANGO = { urgent: 0, high: 1, normal: 2, low: 3 };\nconst vence = (t) => (t.due_at ? Date.parse(t.due_at) : Infinity);\nnotas.sort((a, b) => (RANGO[a.priority] ?? 2) - (RANGO[b.priority] ?? 2)\n  || vence(a) - vence(b) || Date.parse(b.created_at || 0) - Date.parse(a.created_at || 0));\n\nconst bloque = (t, n) => {\n  const de = quien(t.contact_id);\n  const desc = txt(t.description).replace(/\\s+/g, ' ');\n  return [\n    `*${n}.* ${titulo(t)}${de ? ` — ${de}` : ''}`,\n    `Prioridad ${PRIORIDAD_ES[t.priority] || 'normal'} · ${plazoTexto(t.due_at, tz)}${t.assignee_id ? '' : ' · sin asignar'}`,\n    desc ? (desc.length > 180 ? desc.slice(0, 177) + '…' : desc) : null,\n    enlace(t.id) || null,\n  ].filter(Boolean).join('\\n');\n};\n\nconst saludo = txt(i.nombre) ? `Hola, ${txt(i.nombre)}. ` : '';\nlet mostrar = Math.min(notas.length, 10);\nconst montar = (k) => {\n  if (!notas.length) return `${o.aviso}${saludo}No tienes notas pendientes.`;\n  const partes = [`${o.aviso}${saludo}${notas.length === 1 ? 'Tienes 1 nota pendiente' : `Tienes ${notas.length} notas pendientes`} (tuyas o sin asignar):`];\n  notas.slice(0, k).forEach((t, n) => partes.push(bloque(t, n + 1)));\n  if (notas.length > k) partes.push(`Y ${notas.length - k} más en el panel${panel ? `: ${panel}/admin/content/tasks` : '.'}`);\n  partes.push('Para marcar una como hecha, escribe «hecha» y su número (por ejemplo, «hecha 1»).');\n  return partes.join('\\n\\n');\n};\nreply = montar(mostrar);\n// WhatsApp corta en 4.096 caracteres: si no cabe, se enseñan menos.\nwhile (reply.length > 4000 && mostrar > 1) { mostrar -= 1; reply = montar(mostrar); }\n\nempNext.lista = notas.slice(0, mostrar).map((t) => t.id);\nempNext.lista_at = new Date().toISOString();\nreturn [{ json: { orden: 'listar', reply, patch: null, task_id: null, notas: notas.length, empleado_next: empNext } }];\n"
+        "jsCode": "const plazoTexto = (iso, tz) => { if (!iso) return 'sin fecha'; const d = DateTime.fromISO(iso).setZone(tz).setLocale('es'); const hoy = DateTime.now().setZone(tz).startOf('day'); const dia = d.startOf('day'); const hora = d.toFormat('HH:mm'); if (+dia === +hoy) return `hoy a las ${hora}`; if (+dia === +hoy.plus({ days: 1 })) return `mañana a las ${hora}`; if (d < hoy) return `${d.toFormat(\"cccc d 'de' LLLL\")} a las ${hora} (vencida)`; return `${d.toFormat(\"cccc d 'de' LLLL\")} a las ${hora}`; };\nconst PRIORIDAD_ES = { low: 'baja', normal: 'normal', high: 'alta', urgent: 'urgente' };\n// Lo que se le contesta, y si hay que cambiar una nota. Nunca lleva el teléfono del\n// cliente: el móvil del empleado suele ser el personal, y pulsar un número en WhatsApp\n// puede acabar llamando o escribiendo al cliente desde su cuenta (decidido 11/dic/2026).\n// Para llamar, el enlace lleva a la nota en el panel.\nconst i = $('Mensaje del empleado').first().json;\nconst cfg = $('Config (editar por tenant)').first().json;\nconst o = $('Code · Orden').first().json;\nconst tz = cfg.tenant_timezone || 'Europe/Madrid';\nconst r = $json ?? {};\nconst ok = r.statusCode >= 200 && r.statusCode < 300;\nconst notas = (ok && r.body && r.body.data) || [];\nif (!ok) throw new Error(`Directus no devolvió las notas (${r.statusCode}): ${JSON.stringify(r.body || {}).slice(0, 300)}`);\n\nconst txt = (v) => (v === undefined || v === null ? '' : String(v).trim());\nconst publico = txt(cfg.webhook_publico);\nconst panel = /^https:\\/\\/lucia\\./.test(publico) ? publico.replace('https://lucia.', 'https://panel.') : '';\nconst enlace = (id) => (panel ? `${panel}/admin/content/tasks/${id}` : '');\nconst quien = (c) => {\n  if (!c) return '';\n  const nombre = [txt(c.first_name), txt(c.last_name)].filter(Boolean).join(' ');\n  return c.company ? (nombre ? `${nombre} (${txt(c.company)})` : txt(c.company)) : nombre;\n};\nconst titulo = (t) => txt(t.title) || 'Sin título';\nconst empNext = { ...o.empleado, ultimo: 'notas' };\nlet reply = '';\nlet patch = null;\n\nif (o.orden === 'cerrar' || o.orden === 'deshacer') {\n  const t = notas[0];\n  const de = t ? quien(t.contact_id) : '';\n  const nombre = t ? `*${titulo(t)}*${de ? ` (${de})` : ''}` : '';\n  if (!t) {\n    reply = 'Esa nota ya no existe: puede que alguien la haya borrado. Escríbeme cualquier cosa y te mando la lista de nuevo.';\n  } else if (o.orden === 'cerrar') {\n    if (t.status === 'completed') reply = `Esa ya estaba hecha: ${nombre}.`;\n    else if (t.status === 'cancelled') reply = `Esa nota está anulada, no la cierro: ${nombre}.`;\n    else {\n      patch = { status: 'completed', completed_at: new Date().toISOString() };\n      reply = `Hecha: ${nombre}.\\n\\nSi te has equivocado, escribe «deshacer».`;\n      empNext.ultima_cerrada = t.id;\n    }\n  } else {\n    if (t.status !== 'completed') reply = `Esa nota no está marcada como hecha: ${nombre}.`;\n    else {\n      patch = { status: 'pending', completed_at: null };\n      reply = `Vuelve a estar pendiente: ${nombre}.`;\n    }\n    empNext.ultima_cerrada = null;\n  }\n  return [{ json: { orden: o.orden, reply, patch, task_id: t ? t.id : null, empleado_next: empNext } }];\n}\n\n// --- Lista: las suyas y las sin asignar, lo más urgente primero.\nconst RANGO = { urgent: 0, high: 1, normal: 2, low: 3 };\nconst vence = (t) => (t.due_at ? Date.parse(t.due_at) : Infinity);\nnotas.sort((a, b) => (RANGO[a.priority] ?? 2) - (RANGO[b.priority] ?? 2)\n  || vence(a) - vence(b) || Date.parse(b.created_at || 0) - Date.parse(a.created_at || 0));\n\nconst bloque = (t, n) => {\n  const de = quien(t.contact_id);\n  const desc = txt(t.description).replace(/\\s+/g, ' ');\n  return [\n    `*${n}.* ${titulo(t)}${de ? ` — ${de}` : ''}`,\n    `Prioridad ${PRIORIDAD_ES[t.priority] || 'normal'} · ${plazoTexto(t.due_at, tz)}${t.assignee_id ? '' : ' · sin asignar'}`,\n    desc ? (desc.length > 180 ? desc.slice(0, 177) + '…' : desc) : null,\n    enlace(t.id) || null,\n  ].filter(Boolean).join('\\n');\n};\n\nconst AYUDA_CITAS = 'También puedo ver, crear, mover o cancelar citas de clientes: dímelo con tus palabras.';\nconst saludo = txt(i.nombre) ? `Hola, ${txt(i.nombre)}. ` : '';\nlet mostrar = Math.min(notas.length, 10);\nconst montar = (k) => {\n  if (!notas.length) return `${o.aviso}${saludo}No tienes notas pendientes.\\n\\n${AYUDA_CITAS}`;\n  const partes = [`${o.aviso}${saludo}${notas.length === 1 ? 'Tienes 1 nota pendiente' : `Tienes ${notas.length} notas pendientes`} (tuyas o sin asignar):`];\n  notas.slice(0, k).forEach((t, n) => partes.push(bloque(t, n + 1)));\n  if (notas.length > k) partes.push(`Y ${notas.length - k} más en el panel${panel ? `: ${panel}/admin/content/tasks` : '.'}`);\n  partes.push('Para marcar una como hecha, escribe «hecha» y su número (por ejemplo, «hecha 1»).');\n  partes.push(AYUDA_CITAS);\n  return partes.join('\\n\\n');\n};\nreply = montar(mostrar);\n// WhatsApp corta en 4.096 caracteres: si no cabe, se enseñan menos.\nwhile (reply.length > 4000 && mostrar > 1) { mostrar -= 1; reply = montar(mostrar); }\n\nempNext.lista = notas.slice(0, mostrar).map((t) => t.id);\nempNext.lista_at = new Date().toISOString();\nreturn [{ json: { orden: 'listar', reply, patch: null, task_id: null, notas: notas.length, empleado_next: empNext } }];\n"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -252,7 +252,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// El texto final. Si el cambio de la nota falló, se dice -- nunca se confirma algo que no\n// ha pasado -- y la nota queda como estaba (también en lo que se recuerda de «deshacer»).\nconst p = $('Code · Plan').first().json;\nconst cfg = $('Config (editar por tenant)').first().json;\nconst i = $('Mensaje del empleado').first().json;\nlet reply = p.reply;\nlet empleado_next = p.empleado_next;\nlet cambio = null;\nif ($('HTTP · Cambiar nota').isExecuted) {\n  const r = $('HTTP · Cambiar nota').first().json ?? {};\n  cambio = r.statusCode >= 200 && r.statusCode < 300;\n  if (!cambio) {\n    reply = 'No he podido cambiar esa nota ahora mismo. Hazlo desde el panel, por favor.';\n    empleado_next = $('Code · Orden').first().json.empleado;\n  }\n}\nconst telefono = String(i.telefono || '').replace(/\\D/g, '');\nreturn [{ json: { reply, empleado_next, cambio, telefono,\n  _url: `https://graph.facebook.com/${cfg.graph_version || 'v21.0'}/${cfg.phone_number_id}/messages`,\n  _body: { messaging_product: 'whatsapp', recipient_type: 'individual', to: telefono, type: 'text',\n           text: { preview_url: false, body: reply } } } }];\n"
+        "jsCode": "// El texto final. Si el cambio de la nota falló, se dice -- nunca se confirma algo que no\n// ha pasado -- y la nota queda como estaba (también en lo que se recuerda de «deshacer»).\n// Si ha contestado el agente y no ha pedido las notas, `Code · Plan` no ha corrido.\nconst p = $('Code · Plan').isExecuted ? $('Code · Plan').first().json : $('Code · Respuesta del agente').first().json;\nconst cfg = $('Config (editar por tenant)').first().json;\nconst i = $('Mensaje del empleado').first().json;\nlet reply = p.reply;\nlet empleado_next = p.empleado_next;\nlet cambio = null;\nif ($('HTTP · Cambiar nota').isExecuted) {\n  const r = $('HTTP · Cambiar nota').first().json ?? {};\n  cambio = r.statusCode >= 200 && r.statusCode < 300;\n  if (!cambio) {\n    reply = 'No he podido cambiar esa nota ahora mismo. Hazlo desde el panel, por favor.';\n    empleado_next = $('Code · Orden').first().json.empleado;\n  }\n}\nconst telefono = String(i.telefono || '').replace(/\\D/g, '');\nreturn [{ json: { reply, empleado_next, cambio, telefono,\n  _url: `https://graph.facebook.com/${cfg.graph_version || 'v21.0'}/${cfg.phone_number_id}/messages`,\n  _body: { messaging_product: 'whatsapp', recipient_type: 'individual', to: telefono, type: 'text',\n           text: { preview_url: false, body: reply } } } }];\n"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -458,7 +458,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Lo primero que hay que mirar si un empleado dice que no le ha contestado nada.\nconst g = $('Code · Registro').first().json;\nconst p = $('Code · Plan').first().json;\nconst m = $('Code · Mensaje').first().json;\nreturn [{ json: { ok: g.enviado, orden: p.orden, notas: p.notas ?? null, cambio: m.cambio, error: g.error } }];\n"
+        "jsCode": "// Lo primero que hay que mirar si un empleado dice que no le ha contestado nada.\nconst g = $('Code · Registro').first().json;\nconst p = $('Code · Plan').isExecuted ? $('Code · Plan').first().json : $('Code · Respuesta del agente').first().json;\nconst m = $('Code · Mensaje').first().json;\nreturn [{ json: { ok: g.enviado, orden: p.orden, notas: p.notas ?? null, cambio: m.cambio, error: g.error || p.error_agente || null } }];\n"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -469,6 +469,121 @@
       "id": "emp-17",
       "name": "Code · Salida",
       "executeOnce": true
+    },
+    {
+      "id": "emp-18",
+      "name": "¿Al agente?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        280,
+        220
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "emp-c18",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "leftValue": "={{ $json.orden === 'agente' }}",
+              "rightValue": ""
+            }
+          ]
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "emp-19",
+      "name": "Execute · Agente de citas",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        500,
+        320
+      ],
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "aegoraAgentEmpleado",
+          "mode": "id"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "texto": "={{ $('Mensaje del empleado').first().json.texto }}",
+            "telefono": "={{ $('Mensaje del empleado').first().json.telefono }}",
+            "empleado_id": "={{ $('Mensaje del empleado').first().json.empleado_id }}",
+            "nombre": "={{ $('Mensaje del empleado').first().json.nombre }}"
+          },
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {}
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "emp-20",
+      "name": "Code · Respuesta del agente",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        320
+      ],
+      "parameters": {
+        "jsCode": "// La misma forma que `Code · Plan`, para que responder y guardar no distingan. Si el agente ha\n// fallado entero, se dice: el empleado no puede quedarse sin respuesta.\nconst r = $json ?? {};\nconst o = $('Code · Orden').first().json;\nreturn [{ json: { orden: 'agente', notas: r.notas === true, patch: null, task_id: null,\n  reply: String(r.reply || '').trim() || 'No he podido con eso ahora mismo. Repítemelo o hazlo desde el panel. Para ver tus notas, escribe «notas».',\n  error_agente: r.error ? String((r.error && r.error.message) || r.error).slice(0, 300) : null,\n  empleado_next: { ...o.empleado, ultimo: 'agente' } } }];"
+      }
+    },
+    {
+      "id": "emp-21",
+      "name": "¿Quiere sus notas?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        940,
+        320
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "emp-c21",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "leftValue": "={{ $json.notas }}",
+              "rightValue": ""
+            }
+          ]
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      }
     }
   ],
   "connections": {
@@ -509,7 +624,7 @@
       "main": [
         [
           {
-            "node": "HTTP · Notas",
+            "node": "¿Al agente?",
             "type": "main",
             "index": 0
           }
@@ -656,6 +771,64 @@
         [
           {
             "node": "Code · Salida",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Al agente?": {
+      "main": [
+        [
+          {
+            "node": "Execute · Agente de citas",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "HTTP · Notas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute · Agente de citas": {
+      "main": [
+        [
+          {
+            "node": "Code · Respuesta del agente",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code · Respuesta del agente": {
+      "main": [
+        [
+          {
+            "node": "¿Quiere sus notas?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Quiere sus notas?": {
+      "main": [
+        [
+          {
+            "node": "HTTP · Notas",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Code · Mensaje",
             "type": "main",
             "index": 0
           }

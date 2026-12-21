@@ -24,6 +24,11 @@ IFS=$'\n\t'
 # el número desconectado de la API (coexistencia), ACCOUNT_RECONNECTED su vuelta. Manda
 # de verdad el correo de aviso, marcado [SIMULADO].
 #
+# Con --entrante el mensaje es AL REVÉS: lo escribe --telefono y le llega al negocio, como
+# un WhatsApp de verdad. Con el teléfono de un empleado entra en el modo empleado. Lo que
+# conteste se lee en la bandeja (o en la ejecución), aunque Meta no pueda entregarlo. Solo en
+# `dev`: en otro tenant movería citas de verdad y escribiría a clientes reales.
+#
 # Sin --apply solo enseña lo que mandaría (sin secretos).
 # =============================================================================
 
@@ -35,6 +40,7 @@ TEXTO=""
 FALLO=""
 CUENTA=""
 MOTIVO=""
+ENTRANTE=false
 APPLY=false
 
 log() { printf '[%s] %s\n' "$(date --iso-8601=seconds)" "$*"; }
@@ -44,11 +50,13 @@ usage() {
   cat <<'EOF'
 Uso:
   simular-eco-whatsapp.sh --tenant TENANT --telefono 346XXXXXXXX --texto "..." [--apply]
+  simular-eco-whatsapp.sh --tenant dev --entrante --telefono 346XXXXXXXX --texto "..." [--apply]
   simular-eco-whatsapp.sh --tenant TENANT --fallo WAMID [--apply]
   simular-eco-whatsapp.sh --tenant TENANT --cuenta EVENTO [--motivo MOTIVO] [--apply]
 
   --telefono   El CLIENTE, en E.164 sin '+' (como lo manda Meta en `to`).
   --texto      Lo que "escribió" el negocio desde el móvil.
+  --entrante   En vez de un eco, un mensaje que --telefono le escribe al negocio (solo dev).
   --fallo      En vez de un eco, un estado `failed` (131042) para ese wamid: el
                `canal_message_id` de una plantilla o un mensaje del gestor ya enviados.
 
@@ -69,6 +77,7 @@ while [[ $# -gt 0 ]]; do
     --fallo)    [[ $# -ge 2 ]] || fail "Falta valor para --fallo.";    FALLO="$2";    shift 2 ;;
     --cuenta)   [[ $# -ge 2 ]] || fail "Falta valor para --cuenta.";   CUENTA="$2";   shift 2 ;;
     --motivo)   [[ $# -ge 2 ]] || fail "Falta valor para --motivo.";   MOTIVO="$2";   shift 2 ;;
+    --entrante) ENTRANTE=true; shift ;;
     --apply)    APPLY=true; shift ;;
     --help|-h)  usage; exit 0 ;;
     *) fail "Opción desconocida: $1" ;;
@@ -77,6 +86,10 @@ done
 
 [[ -n "$TENANT" ]] || fail "Falta --tenant."
 [[ "$TENANT" =~ ^[a-z][a-z0-9-]{2,30}$ ]] || fail "Tenant inválido: ${TENANT}"
+if [[ "$ENTRANTE" == true ]]; then
+  [[ "$TENANT" == "dev" ]] || fail "--entrante solo se admite en dev: en ${TENANT} actuaría sobre citas y clientes reales."
+  [[ -z "$CUENTA$FALLO$MOTIVO" ]] || fail "--entrante solo va con --telefono y --texto."
+fi
 if [[ -n "$CUENTA" ]]; then
   [[ "$CUENTA" =~ ^[A-Z_]+$ ]] || fail "--cuenta espera un evento de Meta en mayúsculas (ACCOUNT_OFFBOARDED, ACCOUNT_RECONNECTED, PARTNER_REMOVED)."
   [[ -z "$MOTIVO" || "$MOTIVO" =~ ^[A-Z_]+$ ]] || fail "--motivo espera un motivo de Meta en mayúsculas (PRIMARY_INACTIVITY...)."
@@ -113,7 +126,7 @@ URL="https://${WEBHOOK_HOST}/webhook/whatsapp"
 # El cuerpo, con la forma de la referencia de Meta para `smb_message_echoes`. El
 # `from` es el número del negocio; aquí no importa (el adapter no lo mira) y se
 # deja un marcador. Se firma ESTE texto exacto: re-serializarlo rompería la firma.
-CUERPO="$(TELEFONO="$TELEFONO" TEXTO="$TEXTO" FALLO="$FALLO" CUENTA="$CUENTA" MOTIVO="$MOTIVO" WABA="${WHATSAPP_WABA_ID:-simulado}" PNID="$WHATSAPP_PHONE_NUMBER_ID" python3 -c '
+CUERPO="$(TELEFONO="$TELEFONO" TEXTO="$TEXTO" FALLO="$FALLO" CUENTA="$CUENTA" MOTIVO="$MOTIVO" ENTRANTE="$ENTRANTE" WABA="${WHATSAPP_WABA_ID:-simulado}" PNID="$WHATSAPP_PHONE_NUMBER_ID" python3 -c '
 import json, os, time, uuid
 if os.environ["CUENTA"]:
   # Forma de `account_update` de la documentación de Meta (coexistencia): solo `event`, y
@@ -139,6 +152,16 @@ if os.environ["FALLO"]:
           "message": "Business eligibility payment issue",
           "error_data": {"details": "SIMULADO: Message failed to send because there were one or more errors related to your payment method."}}]}]}}]}]},
     ensure_ascii=False, separators=(",", ":")))
+  raise SystemExit
+if os.environ["ENTRANTE"] == "true":
+  print(json.dumps({"object": "whatsapp_business_account",
+    "entry": [{"id": "simulado", "changes": [{"field": "messages", "value": {
+      "messaging_product": "whatsapp",
+      "metadata": {"display_phone_number": "simulado", "phone_number_id": os.environ["PNID"]},
+      "contacts": [{"profile": {"name": "Simulado"}, "wa_id": os.environ["TELEFONO"]}],
+      "messages": [{"from": os.environ["TELEFONO"], "id": "wamid.SIMULADO." + uuid.uuid4().hex,
+        "timestamp": str(int(time.time())), "type": "text",
+        "text": {"body": os.environ["TEXTO"]}}]}}]}]}, ensure_ascii=False, separators=(",", ":")))
   raise SystemExit
 print(json.dumps({
   "object": "whatsapp_business_account",
@@ -174,6 +197,8 @@ if [[ -n "$CUENTA" ]]; then
 elif [[ -n "$FALLO" ]]; then
   log "Mira en n8n la ejecución de 'WHATSAPP · Adapter' (tipo estado_fallido, salida de 'HTTP · Marcar fallido')"
   log "y en la bandeja: ese mensaje en 'Fallido' con el error de Meta."
+elif [[ "$ENTRANTE" == true ]]; then
+  log "La respuesta tarda unos segundos: está en la bandeja, en el hilo de ese teléfono."
 else
   log "Mira en n8n la ejecución de 'WHATSAPP · Eco del móvil' (su salida dice silencio_hasta)."
 fi

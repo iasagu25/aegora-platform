@@ -1606,8 +1606,9 @@ esperar** (ni el turno del chat ni una llamada pagan el envío), y manda la plan
 **Modo empleado (11/dic/2026, en prueba en `dev`).** Lo que escribe un empleado activo ya
 no le llega a Lucía como si fuera un cliente. El adapter compara el número con los de
 `employees` (por dígitos, con el 34 delante si en la ficha falta) y lo manda a
-`EMPLEADO · WhatsApp`, un flujo sin modelo de IA:
-- **Cualquier mensaje** -> la lista de sus notas pendientes (las suyas y las sin asignar),
+`EMPLEADO · WhatsApp`. Las notas van sin modelo de IA; cualquier otra cosa va al agente de
+citas (ver abajo, 21/dic/2026):
+- **«notas»** (o tareas, pendientes, un saludo a secas, un archivo) -> la lista de sus notas pendientes (las suyas y las sin asignar),
   la más urgente primero, numeradas, con prioridad, plazo, un trozo de la descripción y el
   enlace a la nota en el panel. Diez como mucho, y "y N más en el panel".
 - **«hecha 2»** (o hecho, cerrar, lista, ok...) -> marca como hecha la 2 **de la última lista
@@ -1622,6 +1623,41 @@ no le llega a Lucía como si fuera un cliente. El adapter compara el número con
 - **Desde el número de un empleado no se puede hablar con Lucía como cliente.** Para
   probar como cliente hace falta un número que no esté en `employees`.
 - Si la consulta de empleados falla, el mensaje sigue a Lucía: falla hacia lo de siempre.
+
+**Un empleado gestiona las citas de los clientes desde su WhatsApp (21/dic/2026, en prueba en
+`dev`).** Ver, crear, mover y cancelar, con sus palabras. `EMPLEADO · WhatsApp` manda al agente
+lo que no es una orden de notas:
+
+    EMPLEADO · WhatsApp -> AGENT · Empleado (prompt `n8n/prompts/empleado.md`)
+      -> ver_citas / crear_cita / mover_cita / cancelar_cita = `EMPLEADO · TOOL · Citas`
+      -> consultar_disponibilidad = `LUCÍA · TOOL · Disponibilidad`, la misma de los clientes
+
+- **Nada se escribe sin un sí en el mensaje de ESE turno**, y lo comprueba la herramienta con el
+  texto del empleado, no el modelo. Un sí a secas (con o sin "sin avisar"); "vale, cancela la de
+  Paco" es una petición y "sí, pero a las 11" cambia la propuesta: en los dos casos se vuelve a
+  preguntar. El hueco se mira ANTES de preguntar.
+- **Avisar al cliente es lo normal** y va en la misma pregunta ("...y le aviso por WhatsApp.
+  ¿Vale?"). "Sí, sin avisar" lo hace sin aviso. Usa las plantillas de la voz
+  (`aegora_cita_confirmada`, también para un cambio, y `aegora_cita_anulada`) y **se espera al
+  envío**: si no sale, se le dice al empleado que avise él.
+- Una cita provisional (`requires_confirmation`) no avisa al crearla ni al moverla: el aviso
+  sale al confirmarla en el panel. Va con `source: manual`, así que no genera la nota
+  «Confirmar cita».
+- **Todos los empleados gestionan todas las citas.** Sin decir con quién, la cita nueva es con
+  el que escribe si da ese servicio; si no, con quien esté libre.
+- Un cliente nuevo se da de alta con nombre y teléfono (y empresa, si `CONTACTO_PEDIR_EMPRESA`)
+  al confirmar la cita, solo teléfonos españoles. Si el teléfono ya es de otra ficha no se toca:
+  `01 · CONTACT · Upsert` le cambiaría el nombre. «Cliente» se sigue marcando en el panel.
+- **El teléfono del cliente no sale nunca** (decidido el 11/dic): dos fichas con el mismo
+  nombre se distinguen por las tres últimas cifras.
+- Se busca al cliente en código (palabras del nombre, apellidos o empresa, sin tildes), no con
+  `07 · CONTACT · Search`: sus filtros distinguen tildes y "Paco García" no casa con ningún campo.
+- Memoria propia (`empleado:<tel>`), no la del hilo `whatsapp:<tel>`, donde caen los avisos.
+  «ok 2» tras un turno del agente es para el agente; «hecha 2» cierra la nota siempre.
+- Siguen mandando las reglas del Booking API: horario, antelación mínima y huecos ocupados.
+- Se prueba en `dev`, que no tiene número de Meta, con `n8n/simular-eco-whatsapp.sh --tenant dev
+  --entrante --telefono <el de un empleado> --texto "..." --apply`: la respuesta se lee en la
+  bandeja, en `fallido` porque Meta no la entrega. Ahí el aviso al cliente también falla siempre.
 
 **Con la ventana abierta, el texto de la plantilla va como mensaje normal** (11/dic/2026, en
 prueba en `dev`). Lo decide `WHATSAPP · Enviar plantilla`, por el que pasan todos los

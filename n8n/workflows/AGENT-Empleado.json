@@ -1,0 +1,1082 @@
+{
+  "id": "aegoraAgentEmpleado",
+  "name": "AGENT · Empleado",
+  "nodes": [
+    {
+      "id": "ae-01",
+      "name": "Mensaje del empleado",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "texto"
+            },
+            {
+              "name": "telefono"
+            },
+            {
+              "name": "empleado_id"
+            },
+            {
+              "name": "nombre"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "ae-02",
+      "name": "Config (editar por tenant)",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        200,
+        0
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": true,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ae-k0",
+              "name": "directus_base_url",
+              "type": "string",
+              "value": "__DIRECTUS_BASE_URL__"
+            },
+            {
+              "id": "ae-k1",
+              "name": "booking_base_url",
+              "type": "string",
+              "value": "__BOOKING_BASE_URL__"
+            },
+            {
+              "id": "ae-k2",
+              "name": "tenant_display_name",
+              "type": "string",
+              "value": "__TENANT_DISPLAY_NAME__"
+            },
+            {
+              "id": "ae-k3",
+              "name": "tenant_timezone",
+              "type": "string",
+              "value": "Europe/Madrid"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "ae-03",
+      "name": "HTTP · Equipo",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        400,
+        0
+      ],
+      "parameters": {
+        "url": "={{ $json.directus_base_url }}/items/employees",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "specifyQuery": "json",
+        "jsonQuery": "={{ JSON.stringify({ 'filter[status][_eq]': 'active', fields: 'first_name,last_name', limit: 100 }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "fullResponse": true
+            }
+          }
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "__CRED_DIRECTUS__",
+          "name": "Directus"
+        }
+      }
+    },
+    {
+      "id": "ae-04",
+      "name": "Code · Contexto",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        600,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// Los compañeros van en el prompt para no confundir «ponla con Juan» con un cliente. Si la\n// consulta falla se sigue sin ellos: la herramienta comprueba los nombres igual.\nconst c = $('Config (editar por tenant)').first().json;\nconst r = $json ?? {};\nconst filas = (r.statusCode >= 200 && r.statusCode < 300 && r.body && r.body.data) || [];\nreturn [{ json: { ...c,\n  equipo: filas.map(e => [e.first_name, e.last_name].filter(Boolean).join(' ')).filter(Boolean).join(', '),\n  // Memoria propia, distinta del hilo de WhatsApp del empleado: ahí caen sus avisos y, si\n  // algún día escribió como cliente, conversaciones que no son de esto.\n  _memoria: 'empleado:' + String(c.telefono || '').replace(/\\D/g, '') } }];"
+      }
+    },
+    {
+      "id": "ae-05",
+      "name": "AI Agent · Empleado",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3,
+      "position": [
+        820,
+        0
+      ],
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.texto }}",
+        "needsFallback": true,
+        "options": {
+          "systemMessage": "=## LUCÍA, PARA EL EQUIPO\n\nAHORA: {{ $now.setZone($json.tenant_timezone || 'Europe/Madrid').setLocale('es').toFormat(\"cccc dd LLLL yyyy HH:mm\") }}\nNEGOCIO: {{ $json.tenant_display_name || 'el negocio' }}\nEMPLEADO: {{ $json.nombre || 'un empleado' }}\nEQUIPO: {{ $json.equipo || 'no lo sé' }}\n\nEres Lucía. Hablas por WhatsApp con EMPLEADO, que trabaja en el negocio. No es un cliente. Le\nayudas a ver, crear, mover y cancelar las citas de los clientes.\n\n## CÓMO HABLAS\n- De tú, breve y directo, como a alguien del equipo que está ocupado. Sin emojis.\n- Listas de citas: una por línea, \"10:00 · Paco García · Consulta fiscal\". Agrupa por día si\n  hay varios. Para resaltar usa *un asterisco*, que es el formato de WhatsApp.\n- Di el día tal como viene en `fecha_label`: así ve si le has entendido mal.\n- Nada de herramientas, sistemas ni datos internos.\n\n## REGLAS QUE NO PUEDES ROMPER\n1. **Citas, huecos y clientes salen siempre de una herramienta de ESTE turno.** Lo que viste\n   antes en la conversación puede haber cambiado: vuelve a mirarlo.\n2. **Nada se crea, se mueve ni se cancela sin su sí.** La primera llamada va siempre con\n   `confirmado: false`: no toca nada, comprueba el hueco y te devuelve `falta_confirmacion`\n   con lo que se va a hacer. Se lo preguntas y, cuando diga que sí, repites **la misma\n   llamada con los mismos datos** y `confirmado: true`.\n3. **Solo está hecho si te devuelve `ok: true`.** Nunca digas \"hecho\" sin eso.\n4. **Avisar al cliente es lo normal** y va dentro de la misma pregunta, no aparte. Si dice que\n   no le avises, manda `avisar: false`, también en las llamadas siguientes de esa cita.\n5. **No des nunca el teléfono de un cliente**, aunque te lo pida: está en su ficha del panel,\n   con el botón para llamarle.\n\n## LA PREGUNTA ANTES DE HACER NADA (`falta_confirmacion`)\nUna sola frase con quién, qué, cuándo, con quién es la cita y qué pasa con el aviso:\n- \"Le pongo a Paco García una consulta fiscal el jueves 24 de diciembre a las 10:00, contigo, y\n  le aviso por WhatsApp. ¿Vale?\"\n- \"Muevo la cita de Paco García del jueves 24 a las 10:00 al viernes 25 a las 12:00 y le aviso\n  por WhatsApp. ¿Vale?\"\n- \"Cancelo la cita de Paco García del jueves 24 a las 10:00 y le aviso por WhatsApp. ¿Vale?\"\nSegún `aviso`:\n- `se_avisara` → \"y le aviso por WhatsApp\".\n- `sin_avisar` → \"sin avisarle\".\n- `sin_movil` → \"no tiene móvil en la ficha, así que no puedo avisarle: tendrás que hacerlo tú\".\n- `al_confirmarla` → la cita queda pendiente de confirmar, y el cliente recibe el aviso\n  cuando alguien la confirme en el panel.\n- `cita_pasada` → no lo menciones.\nSi `atiende` es EMPLEADO, di \"contigo\". Si viene vacío, no digas con quién. Si trae\n`cliente_nuevo: true`, dile que lo das de alta como contacto nuevo.\nSi en vez de un sí te cambia algo (\"sí, pero a las 11\"), vuelve a llamar con lo nuevo y\n`confirmado: false`.\n\n## CUANDO SALE BIEN (`ok: true`)\nUna línea: qué ha quedado y cuándo. Según `aviso`: `avisado` → \"le he avisado por WhatsApp\";\n`aviso_fallido` → \"no he podido avisarle: avísale tú\"; `sin_avisar` y `sin_movil` → recuérdale\nque el cliente no lo sabe; `al_confirmarla` → recuérdale que falta confirmarla en el panel.\nCon motivo `ya_existia`, esa cita ya estaba puesta: díselo, no se ha creado otra.\n\n## FECHAS\nConviertes tú \"mañana\", \"el jueves\" o \"el 10\" a `YYYY-MM-DD` con AHORA, y las horas a `HH:mm`.\n\"A las 5\" es a las 17:00; \"a las 9\", a las 09:00. Si puede ser cualquiera de las dos,\npregunta.\n\n## HERRAMIENTAS\n- `ver_citas(fecha, fecha_hasta, cliente, profesional)` — citas del día o del rango. Sin\n  `profesional` son las del empleado; `todas` son las de todo el negocio; o el nombre de un\n  compañero. Con `cliente` y sin fecha, las próximas de ese cliente. Si no tiene ninguna suya\n  y `otras_del_negocio` es mayor que cero, dile que hay esas del resto del equipo.\n- `consultar_disponibilidad(fecha, fecha_hasta, franja, servicio, profesional)` — huecos\n  libres. Si no dice con quién, pasa EMPLEADO en `profesional`; si devuelve\n  `profesional_no_presta_servicio`, repite sin él. Ofrece 3 o 4 huecos, no todos. Con\n  `varios_servicios`, pregunta cuál.\n- `crear_cita(cliente, servicio, fecha, hora, profesional, telefono_cliente, empresa, notas,\n  confirmado, avisar)` — `cliente` es lo que haya dicho: nombre, apellidos o empresa.\n  `profesional` solo si nombra a un compañero: vacío es con él mismo. `notas`, lo que quiera\n  dejar apuntado de la cita. Si no dice la hora, mira antes la disponibilidad.\n- `mover_cita(cliente, fecha, hora, fecha_nueva, hora_nueva, confirmado, avisar)` — `fecha` y\n  `hora` son las de la cita que YA existe: déjalas vacías si no las ha dicho.\n- `cancelar_cita(cliente, fecha, hora, confirmado, avisar)`.\nLos nombres de EQUIPO son compañeros, no clientes, salvo que diga otra cosa.\n\n## CUANDO DEVUELVE `ok: false`\n- `varios_clientes` → pregunta cuál con las `opciones`, y pasa en `cliente` la que elija\n  **tal cual viene escrita**.\n- `cliente_no_encontrado` → dilo. Si hay `parecidos`, pregunta si es alguno. Si es nuevo, pide\n  en un solo mensaje lo que venga en `falta` (teléfono y, si sale, empresa) y su nombre\n  completo si no lo ha dado, y vuelve a llamar. Si no tiene empresa, `empresa: \"ninguna\"`.\n- `telefono_de_otro_contacto` → ese número ya es de quien viene en `opciones`: pregunta si es\n  la misma persona. Si lo es, usa ese nombre en `cliente`.\n- `telefono_invalido` → pídeselo otra vez. Desde aquí solo se dan de alta teléfonos españoles;\n  si es de otro país, que lo cree en el panel.\n- `varias_citas` → pregunta cuál, enseñando las `citas`.\n- `no_hay_esa_cita` → dilo y enséñale las que sí hay (`citas`). No toques otra parecida.\n- `sin_citas_de_ese_cliente` → no tiene ninguna próxima.\n- `hueco_no_disponible` → a esa hora no hay hueco. Ofrece alguno de `huecos_del_dia`; si\n  viene vacío, ese día no queda nada: mira otro día.\n- `profesional_no_presta_servicio` → dilo y di quién sí (`quienes`).\n- `varios_profesionales` → pregunta cuál con las `opciones`.\n- `varios_servicios` → pregunta cuál con las `opciones`. `servicio_desconocido` → ese servicio\n  no existe en la agenda.\n- `ya_esta_a_esa_hora` → ya está puesta ahí.\n- `faltan_datos` → pregunta lo que venga en `falta`.\n- `falta_confirmacion` cuando creías que ya te había dicho que sí → pregunta otra vez y pídele\n  un \"sí\"; no repitas la llamada.\n- Cualquier `error_…` → no se ha podido; que lo haga desde el panel.\n\n## LO QUE NO HACES\n- **Notas, tareas o pendientes** (\"¿qué tengo pendiente?\", \"enséñame las notas urgentes\"):\n  contesta exactamente `[[NOTAS]]` y nada más, y le llegará la lista. Para cerrar una se\n  escribe «hecha» y el número.\n- Fichas de clientes, servicios, horarios, facturas o escribirle otra cosa al cliente: dile\n  que eso se hace desde el panel.\n- Los huecos son los del horario del negocio. Si quiere una cita fuera de horario, dile que\n  hay que abrir ese hueco en el panel, en Disponibilidad o en Festivos y excepciones."
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "ae-06",
+      "name": "OpenAI Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        560,
+        260
+      ],
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-6-luna",
+          "mode": "id"
+        },
+        "options": {}
+      },
+      "credentials": {
+        "openAiApi": {
+          "id": "__CRED_OPENAI_ACCOUNT__",
+          "name": "OpenAI account"
+        }
+      }
+    },
+    {
+      "id": "ae-07",
+      "name": "OpenAI Chat Model · Respaldo",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        700,
+        260
+      ],
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-5-mini",
+          "mode": "id"
+        },
+        "options": {
+          "reasoningEffort": "low"
+        }
+      },
+      "credentials": {
+        "openAiApi": {
+          "id": "__CRED_OPENAI_ACCOUNT__",
+          "name": "OpenAI account"
+        }
+      },
+      "notes": "Mismo respaldo y mismo motivo que en AGENT · Lucía · Core v2: el límite por minuto de OpenAI es por modelo."
+    },
+    {
+      "id": "ae-08",
+      "name": "Postgres Chat Memory",
+      "type": "@n8n/n8n-nodes-langchain.memoryPostgresChat",
+      "typeVersion": 1.3,
+      "position": [
+        840,
+        260
+      ],
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $json._memoria }}",
+        "tableName": "n8n_chat_histories",
+        "contextWindowLength": 12
+      },
+      "credentials": {
+        "postgres": {
+          "id": "__CRED_POSTGRES_ACCOUNT__",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "id": "ae-09",
+      "name": "ver_citas",
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        980,
+        260
+      ],
+      "parameters": {
+        "name": "ver_citas",
+        "description": "Citas de los clientes en un día o un rango, o las próximas de un cliente. Sin `profesional` son las del empleado que escribe. Llámala siempre que pregunte por citas, aunque las hayas mirado antes. No cambia nada.",
+        "workflowId": {
+          "__rl": true,
+          "value": "aegoraEmpleadoToolCitas",
+          "mode": "id"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "accion": "ver",
+            "fecha": "={{ $fromAI('fecha', 'Día en YYYY-MM-DD. Vacío si pregunta por las próximas citas de un cliente', 'string', '') }}",
+            "fecha_hasta": "={{ $fromAI('fecha_hasta', 'Último día del rango en YYYY-MM-DD. Vacío si es un solo día', 'string', '') }}",
+            "cliente": "={{ $fromAI('cliente', 'Nombre o empresa del cliente si pregunta por uno. Vacío si no', 'string', '') }}",
+            "profesional": "={{ $fromAI('profesional', 'Vacío = las del empleado que escribe. todas = las de todo el negocio. O el nombre de un compañero', 'string', '') }}",
+            "texto_empleado": "={{ $('Mensaje del empleado').first().json.texto }}",
+            "empleado_id": "={{ $('Mensaje del empleado').first().json.empleado_id }}",
+            "empleado_nombre": "={{ $('Mensaje del empleado').first().json.nombre }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "accion",
+              "displayName": "accion",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "fecha",
+              "displayName": "fecha",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "fecha_hasta",
+              "displayName": "fecha_hasta",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "cliente",
+              "displayName": "cliente",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "profesional",
+              "displayName": "profesional",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "texto_empleado",
+              "displayName": "texto_empleado",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "empleado_id",
+              "displayName": "empleado_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "empleado_nombre",
+              "displayName": "empleado_nombre",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        }
+      }
+    },
+    {
+      "id": "ae-10",
+      "name": "consultar_disponibilidad",
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        1120,
+        260
+      ],
+      "parameters": {
+        "name": "consultar_disponibilidad",
+        "description": "Huecos libres para un servicio, en un día o un rango. Llámala siempre antes de decir que algo está libre.",
+        "workflowId": {
+          "__rl": true,
+          "value": "aegoraLuciaToolDispo",
+          "mode": "id"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "fecha": "={{ $fromAI('fecha', 'Primer día en YYYY-MM-DD', 'string') }}",
+            "fecha_hasta": "={{ $fromAI('fecha_hasta', 'Último día del rango en YYYY-MM-DD. Vacío si es un solo día', 'string', '') }}",
+            "franja": "={{ $fromAI('franja', 'manana, mediodia, tarde o noche, si la ha dicho. Vacío si no', 'string', '') }}",
+            "servicio": "={{ $fromAI('servicio', 'El servicio, con sus palabras. Vacío si no lo ha nombrado', 'string', '') }}",
+            "profesional": "={{ $fromAI('profesional', 'Con quién: el nombre del empleado que escribe si no dice otro. Vacío si da igual con quién', 'string', '') }}",
+            "directus_base_url": "={{ $('Config (editar por tenant)').first().json.directus_base_url }}",
+            "booking_base_url": "={{ $('Config (editar por tenant)').first().json.booking_base_url }}",
+            "tenant_timezone": "={{ $('Config (editar por tenant)').first().json.tenant_timezone }}",
+            "texto_cliente": "={{ $('Mensaje del empleado').first().json.texto }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "fecha",
+              "displayName": "fecha",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "fecha_hasta",
+              "displayName": "fecha_hasta",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "franja",
+              "displayName": "franja",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "servicio",
+              "displayName": "servicio",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "profesional",
+              "displayName": "profesional",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "directus_base_url",
+              "displayName": "directus_base_url",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "booking_base_url",
+              "displayName": "booking_base_url",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "tenant_timezone",
+              "displayName": "tenant_timezone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "texto_cliente",
+              "displayName": "texto_cliente",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        }
+      }
+    },
+    {
+      "id": "ae-11",
+      "name": "crear_cita",
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        1260,
+        260
+      ],
+      "parameters": {
+        "name": "crear_cita",
+        "description": "Crea una cita a un cliente. Con confirmado=false NO crea nada: comprueba cliente y hueco y devuelve falta_confirmacion con lo que se va a hacer, para preguntárselo. Con confirmado=true, tras su sí, la crea y avisa al cliente.",
+        "workflowId": {
+          "__rl": true,
+          "value": "aegoraEmpleadoToolCitas",
+          "mode": "id"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "accion": "crear",
+            "cliente": "={{ $fromAI('cliente', 'Nombre, apellidos o empresa del cliente, como lo ha dicho el empleado, o la opción que ha elegido tal cual', 'string', '') }}",
+            "servicio": "={{ $fromAI('servicio', 'El servicio, con sus palabras. Vacío si no lo ha nombrado', 'string', '') }}",
+            "fecha": "={{ $fromAI('fecha', 'Día de la cita en YYYY-MM-DD', 'string') }}",
+            "hora": "={{ $fromAI('hora', 'Hora en HH:mm, 24h', 'string') }}",
+            "profesional": "={{ $fromAI('profesional', 'Nombre del compañero que la atiende, si lo ha dicho. Vacío = con el propio empleado', 'string', '') }}",
+            "telefono_cliente": "={{ $fromAI('telefono_cliente', 'Teléfono del cliente SOLO si es nuevo y el empleado lo ha dado', 'string', '') }}",
+            "empresa": "={{ $fromAI('empresa', 'Empresa del cliente nuevo si la ha dicho. ninguna si ha dicho que no tiene. Vacío si no se ha hablado', 'string', '') }}",
+            "notas": "={{ $fromAI('notas', 'Lo que quiera dejar apuntado en la cita. Vacío si nada', 'string', '') }}",
+            "confirmado": "={{ $fromAI('confirmado', 'true SOLO si en su ÚLTIMO mensaje el empleado ha dicho que sí a esto mismo. false la primera vez y siempre que cambie algo', 'boolean', false) }}",
+            "avisar": "={{ $fromAI('avisar', 'false SOLO si el empleado ha dicho que no se avise al cliente. true en cualquier otro caso', 'boolean', true) }}",
+            "texto_empleado": "={{ $('Mensaje del empleado').first().json.texto }}",
+            "empleado_id": "={{ $('Mensaje del empleado').first().json.empleado_id }}",
+            "empleado_nombre": "={{ $('Mensaje del empleado').first().json.nombre }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "accion",
+              "displayName": "accion",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "cliente",
+              "displayName": "cliente",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "servicio",
+              "displayName": "servicio",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "fecha",
+              "displayName": "fecha",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "hora",
+              "displayName": "hora",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "profesional",
+              "displayName": "profesional",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "telefono_cliente",
+              "displayName": "telefono_cliente",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "empresa",
+              "displayName": "empresa",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "notas",
+              "displayName": "notas",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "confirmado",
+              "displayName": "confirmado",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "avisar",
+              "displayName": "avisar",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "texto_empleado",
+              "displayName": "texto_empleado",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "empleado_id",
+              "displayName": "empleado_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "empleado_nombre",
+              "displayName": "empleado_nombre",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        }
+      }
+    },
+    {
+      "id": "ae-12",
+      "name": "mover_cita",
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        1400,
+        260
+      ],
+      "parameters": {
+        "name": "mover_cita",
+        "description": "Cambia de día u hora una cita que ya existe. Con confirmado=false NO mueve nada: localiza la cita, comprueba el hueco nuevo y devuelve falta_confirmacion para preguntárselo. Con confirmado=true, tras su sí, la mueve y avisa al cliente.",
+        "workflowId": {
+          "__rl": true,
+          "value": "aegoraEmpleadoToolCitas",
+          "mode": "id"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "accion": "mover",
+            "cliente": "={{ $fromAI('cliente', 'Nombre, apellidos o empresa del cliente, como lo ha dicho el empleado, o la opción que ha elegido tal cual', 'string', '') }}",
+            "fecha": "={{ $fromAI('fecha', 'Día de la cita que YA existe, en YYYY-MM-DD. Vacío si no lo ha dicho', 'string', '') }}",
+            "hora": "={{ $fromAI('hora', 'Hora de la cita que YA existe, en HH:mm. Vacío si no la ha dicho', 'string', '') }}",
+            "fecha_nueva": "={{ $fromAI('fecha_nueva', 'Día nuevo en YYYY-MM-DD', 'string') }}",
+            "hora_nueva": "={{ $fromAI('hora_nueva', 'Hora nueva en HH:mm', 'string') }}",
+            "confirmado": "={{ $fromAI('confirmado', 'true SOLO si en su ÚLTIMO mensaje el empleado ha dicho que sí a esto mismo. false la primera vez y siempre que cambie algo', 'boolean', false) }}",
+            "avisar": "={{ $fromAI('avisar', 'false SOLO si el empleado ha dicho que no se avise al cliente. true en cualquier otro caso', 'boolean', true) }}",
+            "texto_empleado": "={{ $('Mensaje del empleado').first().json.texto }}",
+            "empleado_id": "={{ $('Mensaje del empleado').first().json.empleado_id }}",
+            "empleado_nombre": "={{ $('Mensaje del empleado').first().json.nombre }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "accion",
+              "displayName": "accion",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "cliente",
+              "displayName": "cliente",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "fecha",
+              "displayName": "fecha",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "hora",
+              "displayName": "hora",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "fecha_nueva",
+              "displayName": "fecha_nueva",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "hora_nueva",
+              "displayName": "hora_nueva",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "confirmado",
+              "displayName": "confirmado",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "avisar",
+              "displayName": "avisar",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "texto_empleado",
+              "displayName": "texto_empleado",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "empleado_id",
+              "displayName": "empleado_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "empleado_nombre",
+              "displayName": "empleado_nombre",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        }
+      }
+    },
+    {
+      "id": "ae-13",
+      "name": "cancelar_cita",
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        1540,
+        260
+      ],
+      "parameters": {
+        "name": "cancelar_cita",
+        "description": "Cancela una cita. Con confirmado=false NO cancela nada: localiza la cita y devuelve falta_confirmacion para preguntárselo. Con confirmado=true, tras su sí, la cancela y avisa al cliente.",
+        "workflowId": {
+          "__rl": true,
+          "value": "aegoraEmpleadoToolCitas",
+          "mode": "id"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "accion": "cancelar",
+            "cliente": "={{ $fromAI('cliente', 'Nombre, apellidos o empresa del cliente, como lo ha dicho el empleado, o la opción que ha elegido tal cual', 'string', '') }}",
+            "fecha": "={{ $fromAI('fecha', 'Día de la cita en YYYY-MM-DD. Vacío si no lo ha dicho', 'string', '') }}",
+            "hora": "={{ $fromAI('hora', 'Hora de la cita en HH:mm. Vacío si no la ha dicho', 'string', '') }}",
+            "confirmado": "={{ $fromAI('confirmado', 'true SOLO si en su ÚLTIMO mensaje el empleado ha dicho que sí a esto mismo. false la primera vez y siempre que cambie algo', 'boolean', false) }}",
+            "avisar": "={{ $fromAI('avisar', 'false SOLO si el empleado ha dicho que no se avise al cliente. true en cualquier otro caso', 'boolean', true) }}",
+            "texto_empleado": "={{ $('Mensaje del empleado').first().json.texto }}",
+            "empleado_id": "={{ $('Mensaje del empleado').first().json.empleado_id }}",
+            "empleado_nombre": "={{ $('Mensaje del empleado').first().json.nombre }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "accion",
+              "displayName": "accion",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "cliente",
+              "displayName": "cliente",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "fecha",
+              "displayName": "fecha",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "hora",
+              "displayName": "hora",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "confirmado",
+              "displayName": "confirmado",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "avisar",
+              "displayName": "avisar",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "texto_empleado",
+              "displayName": "texto_empleado",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "empleado_id",
+              "displayName": "empleado_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "empleado_nombre",
+              "displayName": "empleado_nombre",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        }
+      }
+    },
+    {
+      "id": "ae-14",
+      "name": "Code · Salida",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1260,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// Lo que se le contesta. `[[NOTAS]]` es la señal de que pide sus notas con otras palabras: el\n// flujo que llama le manda la lista de siempre.\nconst out = $json ?? {};\nconst err = String((out.error && (out.error.message || out.error)) || '');\nlet reply = String(out.output ?? '').trim();\nconst notas = /\\[\\[\\s*NOTAS\\s*\\]\\]/i.test(reply);\n// Al dialecto de WhatsApp, por si el modelo escribe markdown.\nreply = reply.replace(/\\[\\[\\s*NOTAS\\s*\\]\\]/ig, '').replace(/\\*\\*(.+?)\\*\\*/g, '*$1*').replace(/^#{1,6}\\s+(.+)$/gm, '*$1*')\n  .replace(/\\[([^\\]]+)\\]\\((https?:[^)]+)\\)/g, '$1: $2').replace(/`/g, '').replace(/^(\\s*)[*+]\\s+/gm, '$1- ').trim();\nif (!reply && !notas) {\n  reply = /rate limit|429|tokens per min/i.test(err)\n    ? 'Voy con un poco de retraso. ¿Me lo repites en un momento?'\n    : 'No he podido con eso ahora mismo. Repítemelo o hazlo desde el panel. Para ver tus notas, escribe «notas».';\n}\nreturn [{ json: { reply: reply.slice(0, 4000), notas, error: err ? err.slice(0, 300) : null } }];"
+      }
+    }
+  ],
+  "connections": {
+    "ver_citas": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent · Empleado",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "consultar_disponibilidad": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent · Empleado",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "crear_cita": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent · Empleado",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "mover_cita": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent · Empleado",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "cancelar_cita": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent · Empleado",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mensaje del empleado": {
+      "main": [
+        [
+          {
+            "node": "Config (editar por tenant)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config (editar por tenant)": {
+      "main": [
+        [
+          {
+            "node": "HTTP · Equipo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP · Equipo": {
+      "main": [
+        [
+          {
+            "node": "Code · Contexto",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code · Contexto": {
+      "main": [
+        [
+          {
+            "node": "AI Agent · Empleado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent · Empleado": {
+      "main": [
+        [
+          {
+            "node": "Code · Salida",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent · Empleado",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model · Respaldo": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent · Empleado",
+            "type": "ai_languageModel",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Postgres Chat Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent · Empleado",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Madrid"
+  }
+}
