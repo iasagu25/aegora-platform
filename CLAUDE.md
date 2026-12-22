@@ -911,6 +911,11 @@ Core, dentro de `n8n_<tenant>`, en formato interno y en otra base de datos.
   gestor que no la ve escribe, falla, y no vuelve.
 - El gestor tiene `create` sobre los mensajes y **nunca `update` ni `delete`**: un
   historial que se puede editar deja de ser un registro de lo que pasó.
+- **«Última modificación» de una conversación es su último mensaje** (22/dic/2026). Directus
+  solo rellena `updated_at` al MODIFICAR por la API, nunca al crear, y las sesiones de voz se
+  crean una vez y no se tocan: salían todas con «--». Lo pone la base de datos
+  (`directus/sql/conversaciones-ultima-actividad.sql`): al crear, su `created_at`; con cada
+  mensaje nuevo, la hora del mensaje.
 
 `HUMANO · Enviar pendientes` recoge los `pendiente` cada 10 s. **Se reserva las filas
 poniéndolas en `enviando` con un update-by-query antes de enviar**: sin esa reserva,
