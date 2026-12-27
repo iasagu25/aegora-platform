@@ -1701,6 +1701,21 @@ dar de alta a un empleado con dos SIM, que ponga la del negocio como predetermin
 llamadas** (iPhone: Ajustes > Teléfono > Línea predeterminada; Android: Ajustes > SIM >
 Llamadas).
 
+### Aviso mensual de fechas clave a los clientes (27/dic/2026, en prueba en `dev`)
+Pedido para `jca`: a principio de mes, las fechas fiscales del mes, iguales para todos, por WhatsApp.
+- **Las fechas viven en el panel** (`avisos_mensuales`: día de envío, mes, 1-3 fechas, `revisado`).
+  `AVISO · Fechas del mes` corre cada día a las 10:00 y manda la fila de HOY a los contactos con
+  «Cliente» marcado. Sin `revisado` no sale y la ejecución falla a la vista: se marca y se ejecuta a
+  mano el mismo día. Un tenant sin filas no manda nada, así que no hay ajuste de encendido.
+- Tres plantillas, `aegora_fechas_mes_1/2/3`, según cuántas fechas lleve el mes (un parámetro de Meta
+  no puede ir vacío ni tener saltos de línea). Categoría MARKETING: no hay gestión concreta.
+- **«BAJA AVISOS»** lo corta (`contacts.sin_avisos`): lo decide el adapter sin modelo de IA
+  (`WHATSAPP · Baja de avisos`), solo con esa frase exacta -- «baja» suelta en una gestoría es un
+  trabajador.
+- **Toda fecha fiscal se saca del Calendario del contribuyente de la AEAT**, nunca se deduce.
+  Primera carga de 2027: `directus/seed/jca-avisos-2027.json`, sin revisar. Mayo, agosto, septiembre
+  y noviembre no tienen fila: no hay plazo general para quien liquida por trimestres.
+
 ### Recordatorio de la víspera (11/nov/2026, en prueba en `dev`)
 `RECORDATORIO · Citas de mañana` manda cada día a las 10:00 (Madrid) la plantilla
 `aegora_recordatorio_cita` a cada cliente con cita `scheduled`/`confirmed` al día siguiente.

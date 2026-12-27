@@ -375,6 +375,96 @@
           }
         ]
       }
+    },
+    {
+      "cuando": "Fechas clave del mes (1) a los clientes. Lo manda AVISO · Fechas del mes el día cargado en el panel, con las filas marcadas como revisadas. Es MARKETING: no se refiere a una gestión concreta. «BAJA AVISOS» lo corta.",
+      "variables": [
+        "nombre del cliente",
+        "mes",
+        "fecha clave 1"
+      ],
+      "meta": {
+        "name": "aegora_fechas_mes_1",
+        "language": "es",
+        "category": "MARKETING",
+        "components": [
+          {
+            "type": "BODY",
+            "text": "Hola {{1}}, estas son las fechas clave de {{2}}:\n\n• {{3}}\n\nSi necesitas preparar documentación o tienes dudas, responde a este mensaje y te ayudamos.\n\nSi no quieres recibir estos avisos, responde BAJA AVISOS.",
+            "example": {
+              "body_text": [
+                [
+                  "María",
+                  "enero",
+                  "Hasta el 20 de enero: retenciones del 4.º trimestre"
+                ]
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "cuando": "Fechas clave del mes (2) a los clientes. Lo manda AVISO · Fechas del mes el día cargado en el panel, con las filas marcadas como revisadas. Es MARKETING: no se refiere a una gestión concreta. «BAJA AVISOS» lo corta.",
+      "variables": [
+        "nombre del cliente",
+        "mes",
+        "fecha clave 1",
+        "fecha clave 2"
+      ],
+      "meta": {
+        "name": "aegora_fechas_mes_2",
+        "language": "es",
+        "category": "MARKETING",
+        "components": [
+          {
+            "type": "BODY",
+            "text": "Hola {{1}}, estas son las fechas clave de {{2}}:\n\n• {{3}}\n• {{4}}\n\nSi necesitas preparar documentación o tienes dudas, responde a este mensaje y te ayudamos.\n\nSi no quieres recibir estos avisos, responde BAJA AVISOS.",
+            "example": {
+              "body_text": [
+                [
+                  "María",
+                  "enero",
+                  "Hasta el 20 de enero: retenciones del 4.º trimestre",
+                  "Hasta el 1 de febrero: IVA e IRPF del 4.º trimestre"
+                ]
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "cuando": "Fechas clave del mes (3) a los clientes. Lo manda AVISO · Fechas del mes el día cargado en el panel, con las filas marcadas como revisadas. Es MARKETING: no se refiere a una gestión concreta. «BAJA AVISOS» lo corta.",
+      "variables": [
+        "nombre del cliente",
+        "mes",
+        "fecha clave 1",
+        "fecha clave 2",
+        "fecha clave 3"
+      ],
+      "meta": {
+        "name": "aegora_fechas_mes_3",
+        "language": "es",
+        "category": "MARKETING",
+        "components": [
+          {
+            "type": "BODY",
+            "text": "Hola {{1}}, estas son las fechas clave de {{2}}:\n\n• {{3}}\n• {{4}}\n• {{5}}\n\nSi necesitas preparar documentación o tienes dudas, responde a este mensaje y te ayudamos.\n\nSi no quieres recibir estos avisos, responde BAJA AVISOS.",
+            "example": {
+              "body_text": [
+                [
+                  "María",
+                  "enero",
+                  "Hasta el 20 de enero: retenciones del 4.º trimestre",
+                  "Hasta el 1 de febrero: IVA e IRPF del 4.º trimestre",
+                  "Hasta el 1 de febrero: resúmenes anuales"
+                ]
+              ]
+            }
+          }
+        ]
+      }
     }
   ],
   "_retiradas": [

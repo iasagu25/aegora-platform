@@ -163,6 +163,7 @@ Conversaciones de Lucía:
   call_notes             read / update   (update = apagar 'requiere seguimiento')
   documentos_recibidos   read   (lo que mandan por WhatsApp; se borra a los 60 días)
   numeros_bloqueados     create / read / update / delete   (borrar = desbloquear)
+  avisos_mensuales       create / read / update / delete   (revisar y marcar antes del envío)
   conversation_messages  read / create   (create = contestar; crear el mensaje
                                           ES enviarlo, lo recoge el enviador)
                                          sin update ni delete: el historial no
@@ -312,6 +313,8 @@ const permissionModel = {
   documentos_recibidos: { read: ALL },
   // Bloquear y desbloquear es cosa del negocio, sin llamarnos. Borrar = desbloquear.
   numeros_bloqueados: { create: ALL, read: ALL, update: ALL, delete: ALL },
+  // Las fechas clave que se mandan a sus clientes cada mes: el negocio las revisa y marca.
+  avisos_mensuales: { create: ALL, read: ALL, update: ALL, delete: ALL },
 
   // --- intercambio de ficheros con Aegora -----------------------------------
   // Para pasarse documentación durante la implantación y luego con los cambios.

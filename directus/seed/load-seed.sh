@@ -165,6 +165,7 @@ const ORDEN = [
   ['knowledge', ['title']],
   ['availability_rules', ['resource_id', 'day_of_week', 'start_time']],
   ['service_resources', ['service_id', 'resource_id']],
+  ['avisos_mensuales', ['fecha_envio']],
 ];
 
 const ids = {};           // _ref -> uuid

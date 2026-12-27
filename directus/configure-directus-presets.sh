@@ -227,6 +227,13 @@ const presets = [
   // de la colección y el contenido del mensaje se queda fuera.
   // Una lista de llamadas sin el motivo son filas de teléfonos y horas. Y el orden
   // es la última primero: lo que acaba de pasar es lo que se mira.
+  // Los avisos del mes, en el orden en que salen: se ve de un vistazo cuál falta revisar.
+  {
+    collection: 'avisos_mensuales',
+    layout: 'tabular',
+    layout_query: { tabular: { fields: ['fecha_envio', 'mes', 'revisado', 'hito_1'], sort: ['fecha_envio'] } },
+  },
+
   {
     collection: 'numeros_bloqueados',
     layout: 'tabular',

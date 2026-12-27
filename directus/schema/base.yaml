@@ -676,6 +676,32 @@ collections:
       versioning: false
     schema:
       name: documentos_recibidos
+  - collection: avisos_mensuales
+    meta:
+      accountability: all
+      archive_app_filter: true
+      archive_field: null
+      archive_value: null
+      autosave_revision_interval: null
+      collapse: open
+      collection: avisos_mensuales
+      color: null
+      display_template: '{{mes}}'
+      group: null
+      hidden: false
+      icon: event_upcoming
+      item_duplication_fields: null
+      note: 'Fechas clave que se mandan por WhatsApp a los clientes cada mes.'
+      preview_url: null
+      singleton: false
+      sort: 18
+      sort_field: null
+      status: active
+      translations: null
+      unarchive_value: null
+      versioning: false
+    schema:
+      name: avisos_mensuales
 fields:
   - collection: appointment_resources
     field: id
@@ -11218,6 +11244,388 @@ fields:
       data_type: character varying
       default_value: null
       max_length: 500
+      numeric_precision: null
+      numeric_scale: null
+      is_nullable: true
+      is_unique: false
+      is_indexed: false
+      is_primary_key: false
+      is_generated: false
+      generation_expression: null
+      has_auto_increment: false
+      foreign_key_table: null
+      foreign_key_column: null
+  - collection: avisos_mensuales
+    field: id
+    type: uuid
+    meta:
+      collection: avisos_mensuales
+      conditions: null
+      display: null
+      display_options: null
+      field: id
+      group: null
+      hidden: true
+      interface: input
+      note: null
+      options: null
+      readonly: true
+      required: false
+      searchable: true
+      sort: 1
+      special:
+      - uuid
+      translations: null
+      validation: null
+      validation_message: null
+      width: full
+    schema:
+      name: id
+      table: avisos_mensuales
+      data_type: uuid
+      default_value: null
+      max_length: null
+      numeric_precision: null
+      numeric_scale: null
+      is_nullable: false
+      is_unique: true
+      is_indexed: false
+      is_primary_key: true
+      is_generated: false
+      generation_expression: null
+      has_auto_increment: false
+      foreign_key_table: null
+      foreign_key_column: null
+  - collection: avisos_mensuales
+    field: fecha_envio
+    type: date
+    meta:
+      collection: avisos_mensuales
+      conditions: null
+      display: null
+      display_options: null
+      field: fecha_envio
+      group: null
+      hidden: false
+      interface: datetime
+      note: 'Día en que sale, a las 10:00. Lo normal es el primer día hábil del mes.'
+      options: null
+      readonly: false
+      required: true
+      searchable: true
+      sort: 2
+      special: null
+      translations: 
+      - language: es-ES
+        translation: Se envía el
+      validation: null
+      validation_message: null
+      width: half
+    schema:
+      name: fecha_envio
+      table: avisos_mensuales
+      data_type: date
+      default_value: null
+      max_length: null
+      numeric_precision: null
+      numeric_scale: null
+      is_nullable: false
+      is_unique: true
+      is_indexed: true
+      is_primary_key: false
+      is_generated: false
+      generation_expression: null
+      has_auto_increment: false
+      foreign_key_table: null
+      foreign_key_column: null
+  - collection: avisos_mensuales
+    field: mes
+    type: string
+    meta:
+      collection: avisos_mensuales
+      conditions: null
+      display: null
+      display_options: null
+      field: mes
+      group: null
+      hidden: false
+      interface: input
+      note: 'Como se lee en el mensaje: «enero», «abril»...'
+      options: null
+      readonly: false
+      required: true
+      searchable: true
+      sort: 3
+      special: null
+      translations: 
+      - language: es-ES
+        translation: Mes
+      validation: null
+      validation_message: null
+      width: half
+    schema:
+      name: mes
+      table: avisos_mensuales
+      data_type: character varying
+      default_value: null
+      max_length: 255
+      numeric_precision: null
+      numeric_scale: null
+      is_nullable: false
+      is_unique: false
+      is_indexed: false
+      is_primary_key: false
+      is_generated: false
+      generation_expression: null
+      has_auto_increment: false
+      foreign_key_table: null
+      foreign_key_column: null
+  - collection: avisos_mensuales
+    field: hito_1
+    type: string
+    meta:
+      collection: avisos_mensuales
+      conditions: null
+      display: null
+      display_options: null
+      field: hito_1
+      group: null
+      hidden: false
+      interface: input
+      note: 'Una línea, sin saltos. Fechas contrastadas con el calendario de la Agencia Tributaria.'
+      options: null
+      readonly: false
+      required: true
+      searchable: true
+      sort: 4
+      special: null
+      translations: 
+      - language: es-ES
+        translation: Fecha clave 1
+      validation: null
+      validation_message: null
+      width: full
+    schema:
+      name: hito_1
+      table: avisos_mensuales
+      data_type: character varying
+      default_value: null
+      max_length: 255
+      numeric_precision: null
+      numeric_scale: null
+      is_nullable: false
+      is_unique: false
+      is_indexed: false
+      is_primary_key: false
+      is_generated: false
+      generation_expression: null
+      has_auto_increment: false
+      foreign_key_table: null
+      foreign_key_column: null
+  - collection: avisos_mensuales
+    field: hito_2
+    type: string
+    meta:
+      collection: avisos_mensuales
+      conditions: null
+      display: null
+      display_options: null
+      field: hito_2
+      group: null
+      hidden: false
+      interface: input
+      note: 'Opcional.'
+      options: null
+      readonly: false
+      required: false
+      searchable: true
+      sort: 5
+      special: null
+      translations: 
+      - language: es-ES
+        translation: Fecha clave 2
+      validation: null
+      validation_message: null
+      width: full
+    schema:
+      name: hito_2
+      table: avisos_mensuales
+      data_type: character varying
+      default_value: null
+      max_length: 255
+      numeric_precision: null
+      numeric_scale: null
+      is_nullable: true
+      is_unique: false
+      is_indexed: false
+      is_primary_key: false
+      is_generated: false
+      generation_expression: null
+      has_auto_increment: false
+      foreign_key_table: null
+      foreign_key_column: null
+  - collection: avisos_mensuales
+    field: hito_3
+    type: string
+    meta:
+      collection: avisos_mensuales
+      conditions: null
+      display: null
+      display_options: null
+      field: hito_3
+      group: null
+      hidden: false
+      interface: input
+      note: 'Opcional.'
+      options: null
+      readonly: false
+      required: false
+      searchable: true
+      sort: 6
+      special: null
+      translations: 
+      - language: es-ES
+        translation: Fecha clave 3
+      validation: null
+      validation_message: null
+      width: full
+    schema:
+      name: hito_3
+      table: avisos_mensuales
+      data_type: character varying
+      default_value: null
+      max_length: 255
+      numeric_precision: null
+      numeric_scale: null
+      is_nullable: true
+      is_unique: false
+      is_indexed: false
+      is_primary_key: false
+      is_generated: false
+      generation_expression: null
+      has_auto_increment: false
+      foreign_key_table: null
+      foreign_key_column: null
+  - collection: avisos_mensuales
+    field: revisado
+    type: boolean
+    meta:
+      collection: avisos_mensuales
+      conditions: null
+      display: null
+      display_options: null
+      field: revisado
+      group: null
+      hidden: false
+      interface: boolean
+      note: 'Sin marcar no se envía. Márcalo cuando hayas comprobado las fechas.'
+      options: null
+      readonly: false
+      required: false
+      searchable: true
+      sort: 7
+      special:
+      - cast-boolean
+      translations: 
+      - language: es-ES
+        translation: Revisado
+      - language: es-ES
+        translation: Cliente
+      validation: null
+      validation_message: null
+      width: half
+    schema:
+      name: revisado
+      table: avisos_mensuales
+      data_type: boolean
+      default_value: false
+      max_length: null
+      numeric_precision: null
+      numeric_scale: null
+      is_nullable: true
+      is_unique: false
+      is_indexed: false
+      is_primary_key: false
+      is_generated: false
+      generation_expression: null
+      has_auto_increment: false
+      foreign_key_table: null
+      foreign_key_column: null
+  - collection: avisos_mensuales
+    field: created_at
+    type: timestamp
+    meta:
+      collection: avisos_mensuales
+      conditions: null
+      display: null
+      display_options: null
+      field: created_at
+      group: null
+      hidden: false
+      interface: datetime
+      note: null
+      options: null
+      readonly: true
+      required: false
+      searchable: true
+      sort: 8
+      special:
+      - date-created
+      translations: null
+      validation: null
+      validation_message: null
+      width: half
+    schema:
+      name: created_at
+      table: avisos_mensuales
+      data_type: timestamp with time zone
+      default_value: null
+      max_length: null
+      numeric_precision: null
+      numeric_scale: null
+      is_nullable: true
+      is_unique: false
+      is_indexed: false
+      is_primary_key: false
+      is_generated: false
+      generation_expression: null
+      has_auto_increment: false
+      foreign_key_table: null
+      foreign_key_column: null
+  - collection: contacts
+    field: sin_avisos
+    type: boolean
+    meta:
+      collection: contacts
+      conditions: null
+      display: null
+      display_options: null
+      field: sin_avisos
+      group: null
+      hidden: false
+      interface: boolean
+      note: 'No recibe el aviso mensual de fechas. Se marca solo si contesta BAJA AVISOS.'
+      options: null
+      readonly: false
+      required: false
+      searchable: true
+      sort: 17
+      special:
+      - cast-boolean
+      translations: 
+      - language: es-ES
+        translation: Sin avisos mensuales
+      - language: es-ES
+        translation: Cliente
+      validation: null
+      validation_message: null
+      width: half
+    schema:
+      name: sin_avisos
+      table: contacts
+      data_type: boolean
+      default_value: false
+      max_length: null
       numeric_precision: null
       numeric_scale: null
       is_nullable: true

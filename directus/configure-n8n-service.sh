@@ -342,6 +342,7 @@ Permissions:
   conversation_messages  create / read / update
   call_notes             create / read
   numeros_bloqueados     read
+  avisos_mensuales       read
   calendar_sync          create / read / update   (qué evento de Outlook es cada cita)
   conexiones_google      read / update            (permiso de Google de cada empleado)
   bloqueos_externos      create / read / delete   (lo ocupado de su Google Calendar)
@@ -487,6 +488,8 @@ const permissionModel = {
   // Solo lectura: la llamada entrante mira si el número está bloqueado. Quien
   // bloquea es el gestor, desde el panel.
   numeros_bloqueados: ['read'],
+  // Las fechas clave de cada mes: las lee AVISO · Fechas del mes. Las escribe el panel.
+  avisos_mensuales: ['read'],
   // La escribe CALENDARIO · Outlook: qué evento corresponde a cada cita. Sin delete:
   // cuando una cita se cancela, la fila se queda en `sin_evento` y sirve de historial.
   calendar_sync: ['create', 'read', 'update'],

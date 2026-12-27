@@ -203,6 +203,7 @@ const orden = {
   numeros_bloqueados: 8,
   // Lo que mandan los clientes por WhatsApp, detrás de las conversaciones y llamadas.
   documentos_recibidos: 9,
+  avisos_mensuales: 18,
 
   services: 10,
   employees: 11,
@@ -249,6 +250,7 @@ const comoSeLlaman = {
   appointment_resources: '{{resource_id}}',
   employees: '{{first_name}} {{last_name}}',
   numeros_bloqueados: '{{telefono}}',
+  avisos_mensuales: '{{mes}}',
   services: '{{name}}',
   resources: '{{name}}',
   calendars: '{{name}}',
@@ -328,6 +330,17 @@ const ordenDeCampos = {
 
   // Lo primero que quiere ver el gestor de una llamada es cuándo fue, de quién y
   // para qué; la duración y los identificadores, al final.
+  avisos_mensuales: [
+    ['fecha_envio', 'half'],
+    ['mes', 'half'],
+    ['hito_1', 'full'],
+    ['hito_2', 'full'],
+    ['hito_3', 'full'],
+    ['revisado', 'half'],
+    ['created_at', 'half'],
+    ['id', 'full'],
+  ],
+
   numeros_bloqueados: [
     ['telefono', 'half'],
     ['created_at', 'half'],

@@ -351,6 +351,12 @@ const collectionTranslations = {
     translation: 'Contactos',
   },
 
+  avisos_mensuales: {
+    singular: 'Aviso del mes',
+    plural: 'Avisos del mes',
+    translation: 'Avisos del mes',
+  },
+
   numeros_bloqueados: {
     singular: 'Número bloqueado',
     plural: 'Números bloqueados',
@@ -510,6 +516,18 @@ const fieldTranslations = {
     whatsapp: 'WhatsApp',
     nueva_cita: 'Nueva cita',
     es_cliente: 'Cliente',
+    sin_avisos: 'Sin avisos mensuales',
+  },
+
+  avisos_mensuales: {
+    id: 'ID',
+    fecha_envio: 'Se envía el',
+    mes: 'Mes',
+    hito_1: 'Fecha clave 1',
+    hito_2: 'Fecha clave 2',
+    hito_3: 'Fecha clave 3',
+    revisado: 'Revisado',
+    created_at: 'Creado el',
   },
 
   numeros_bloqueados: {

@@ -1,0 +1,379 @@
+{
+  "id": "aegoraAvisoFechasMes",
+  "name": "AVISO · Fechas del mes",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 10 * * *"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -440,
+        0
+      ],
+      "id": "aegora-fm-01",
+      "name": "Cada día a las 10:00"
+    },
+    {
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": true,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "aegora-fm-02-0",
+              "name": "tenant",
+              "type": "string",
+              "value": "__TENANT_ID__"
+            },
+            {
+              "id": "aegora-fm-02-1",
+              "name": "directus_base_url",
+              "type": "string",
+              "value": "__DIRECTUS_BASE_URL__"
+            },
+            {
+              "id": "aegora-fm-02-2",
+              "name": "tenant_timezone",
+              "type": "string",
+              "value": "Europe/Madrid"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -220,
+        0
+      ],
+      "id": "aegora-fm-02",
+      "name": "Config (editar por tenant)"
+    },
+    {
+      "parameters": {
+        "jsCode": "// \"Hoy\" en la zona del negocio: la fecha de envío es un día de calendario, sin hora.\nconst c = $json;\nconst tz = c.tenant_timezone || 'Europe/Madrid';\nconst ahora = DateTime.now().setZone(tz);\nreturn [{ json: { ...c, tz, hoy: ahora.toISODate(), hoy_desde: ahora.startOf('day').toUTC().toISO() } }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "id": "aegora-fm-03",
+      "name": "Code · Hoy"
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Code · Hoy').first().json.directus_base_url }}/items/avisos_mensuales",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "specifyQuery": "json",
+        "jsonQuery": "={{ JSON.stringify({ filter: JSON.stringify({ fecha_envio: { _eq: $('Code · Hoy').first().json.hoy } }), fields: 'id,mes,hito_1,hito_2,hito_3,revisado', limit: 1 }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "fullResponse": true
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        220,
+        0
+      ],
+      "id": "aegora-fm-04",
+      "name": "HTTP · Aviso de hoy",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "__CRED_DIRECTUS__",
+          "name": "Directus"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Code · Hoy').first().json.directus_base_url }}/items/contacts",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "specifyQuery": "json",
+        "jsonQuery": "={{ JSON.stringify({ filter: JSON.stringify({ es_cliente: { _eq: true } }), fields: 'id,first_name,sin_avisos,phones.phone_normalized,phones.phone_number,phones.is_primary,phones.can_whatsapp', limit: -1 }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "fullResponse": true
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        440,
+        0
+      ],
+      "id": "aegora-fm-05",
+      "name": "HTTP · Clientes",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "__CRED_DIRECTUS__",
+          "name": "Directus"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Code · Hoy').first().json.directus_base_url }}/items/conversation_messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "specifyQuery": "json",
+        "jsonQuery": "={{ JSON.stringify({ filter: JSON.stringify({ created_at: { _gte: $('Code · Hoy').first().json.hoy_desde }, canal: { _eq: 'whatsapp' }, direccion: { _eq: 'saliente' }, texto: { _contains: 'estas son las fechas clave de' } }), fields: 'estado_envio,session_id.session_key', limit: -1 }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "fullResponse": true
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        660,
+        0
+      ],
+      "id": "aegora-fm-06",
+      "name": "HTTP · Enviados hoy",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "__CRED_DIRECTUS__",
+          "name": "Directus"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Un mensaje por CLIENTE (contacto marcado «Cliente», sin «Sin avisos mensuales») con las\n// fechas clave cargadas para hoy. Lo que no se manda queda en `_omitidos` con su motivo.\nconst h = $('Code · Hoy').first().json;\n\n// Si una consulta falla, esto falla A LA VISTA: con los enviados de hoy vacíos por un\n// 403, una segunda pasada mandaría otra vez todo.\nconst lista = (nombre) => {\n  const r = $(nombre).first().json || {};\n  const code = r.statusCode || 0;\n  if (code < 200 || code >= 300) {\n    const msg = (r.body && r.body.errors && r.body.errors[0] && r.body.errors[0].message) || code;\n    throw new Error(`${nombre}: Directus devolvió ${code} (${msg})`);\n  }\n  return (r.body && r.body.data) || [];\n};\n\nconst filas = lista('HTTP · Aviso de hoy');\nif (!filas.length) return [{ json: { _nadie: true, motivo: 'hoy_no_hay_aviso' } }];\nconst aviso = filas[0];\n// Sin revisar no sale, y en ROJO: un día de envío que pasa en silencio no lo ve nadie.\n// Se marca «Revisado» en el panel y se ejecuta este workflow a mano el mismo día.\nif (aviso.revisado !== true) {\n  throw new Error(`El aviso de ${aviso.mes} es para hoy y no está marcado como «Revisado»: no se ha enviado nada.`);\n}\n\n// Meta no admite saltos de línea, tabuladores ni más de cuatro espacios en una variable.\nconst linea = (v) => String(v === undefined || v === null ? '' : v).replace(/\\s+/g, ' ').trim();\nconst mes = linea(aviso.mes);\nconst hitos = [aviso.hito_1, aviso.hito_2, aviso.hito_3].map(linea).filter(Boolean);\nif (!mes || !hitos.length) throw new Error('El aviso de hoy no tiene mes o ninguna fecha clave.');\n// Una plantilla por número de fechas: un parámetro de Meta no puede ir vacío.\nconst plantilla = `aegora_fechas_mes_${hitos.length}`;\n\nconst digitos = (v) => linea(v).replace(/[^\\d]/g, '');\n// Mismo criterio que el recordatorio: 9 dígitos que empiezan por 6/7/8/9 son españoles sin\n// el 34, y un fijo español solo se intenta si la ficha dice `can_whatsapp`.\nconst aE164 = (d) => (/^[6789]\\d{8}$/.test(d) ? `34${d}` : d);\nconst esFijoEs = (d) => /^34[89]\\d{8}$/.test(d);\nconst telefonoDe = (contacto) => {\n  const tels = (contacto.phones || [])\n    .map((p) => ({ ...p, _d: aE164(digitos(p.phone_normalized || p.phone_number)) }))\n    .filter((p) => p._d);\n  const orden = (p) => (p.can_whatsapp === true ? 0 : 2) + (p.is_primary === true ? 0 : 1);\n  const validos = tels.filter((p) => p.can_whatsapp === true || !esFijoEs(p._d))\n    .sort((a, b) => orden(a) - orden(b));\n  return validos.length ? validos[0]._d : '';\n};\n\n// Lo que ya salió HOY (una ejecución a mano, un reinicio a la hora justa) no se repite.\n// Solo cuentan los `enviado`: tras un fallo se puede volver a ejecutar el mismo día.\nconst enviados = new Set(lista('HTTP · Enviados hoy')\n  .filter((m) => m.estado_envio === 'enviado')\n  .map((m) => (m.session_id && m.session_id.session_key) || ''));\n\nconst salida = [];\nconst omitidos = [];\nconst vistos = new Set();   // dos fichas con el mismo teléfono son un solo mensaje\nfor (const ct of lista('HTTP · Clientes')) {\n  const base = { contacto: ct.id };\n  if (ct.sin_avisos === true) { omitidos.push({ ...base, motivo: 'sin_avisos' }); continue; }\n  const nombre = linea(ct.first_name);\n  if (!nombre) { omitidos.push({ ...base, motivo: 'sin_nombre' }); continue; }\n  const telefono = telefonoDe(ct);\n  if (!telefono) { omitidos.push({ ...base, motivo: 'sin_movil' }); continue; }\n  if (vistos.has(telefono)) { omitidos.push({ ...base, motivo: 'telefono_repetido' }); continue; }\n  vistos.add(telefono);\n  if (enviados.has(`whatsapp:${telefono}`)) { omitidos.push({ ...base, motivo: 'ya_enviado_hoy' }); continue; }\n  salida.push({ json: {\n    telefono, plantilla,\n    parametros: JSON.stringify([nombre, mes, ...hitos]),\n    contact_id: ct.id,\n  } });\n}\nif (!salida.length) return [{ json: { _nadie: true, motivo: 'sin_destinatarios', omitidos } }];\nsalida[0].json._omitidos = omitidos;\nreturn salida;\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        0
+      ],
+      "id": "aegora-fm-07",
+      "name": "Code · Mensajes"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "aegora-fm-08-c",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "leftValue": "={{ $json._nadie !== true }}",
+              "rightValue": ""
+            }
+          ]
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1080,
+        0
+      ],
+      "id": "aegora-fm-08",
+      "name": "¿Hay a quién?"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "aegoraWhatsappPlantilla",
+          "mode": "id"
+        },
+        "mode": "each",
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "telefono": "={{ $json.telefono }}",
+            "plantilla": "={{ $json.plantilla }}",
+            "parametros": "={{ $json.parametros }}",
+            "contact_id": "={{ $json.contact_id }}"
+          },
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1280,
+        -100
+      ],
+      "id": "aegora-fm-09",
+      "name": "Execute · WhatsApp plantilla",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Una línea que diga qué ha pasado: cuántos salieron, cuáles fallaron y cuáles no se\n// intentaron y por qué.\nconst items = $input.all().map((i) => i.json);\nif (items.length === 1 && items[0]._nadie) {\n  return [{ json: { enviados: 0, fallidos: [], motivo: items[0].motivo, omitidos: items[0].omitidos || [] } }];\n}\nlet omitidos = [];\ntry { omitidos = $('Code · Mensajes').first().json._omitidos || []; } catch (e) { omitidos = []; }\nreturn [{ json: {\n  enviados: items.filter((x) => x.enviado).length,\n  fallidos: items.filter((x) => !x.enviado).map((x) => x.error || x.motivo || 'desconocido'),\n  omitidos,\n} }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1500,
+        0
+      ],
+      "id": "aegora-fm-10",
+      "name": "Code · Balance"
+    }
+  ],
+  "connections": {
+    "Cada día a las 10:00": {
+      "main": [
+        [
+          {
+            "node": "Config (editar por tenant)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config (editar por tenant)": {
+      "main": [
+        [
+          {
+            "node": "Code · Hoy",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code · Hoy": {
+      "main": [
+        [
+          {
+            "node": "HTTP · Aviso de hoy",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP · Aviso de hoy": {
+      "main": [
+        [
+          {
+            "node": "HTTP · Clientes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP · Clientes": {
+      "main": [
+        [
+          {
+            "node": "HTTP · Enviados hoy",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP · Enviados hoy": {
+      "main": [
+        [
+          {
+            "node": "Code · Mensajes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code · Mensajes": {
+      "main": [
+        [
+          {
+            "node": "¿Hay a quién?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Hay a quién?": {
+      "main": [
+        [
+          {
+            "node": "Execute · WhatsApp plantilla",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Code · Balance",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute · WhatsApp plantilla": {
+      "main": [
+        [
+          {
+            "node": "Code · Balance",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Madrid",
+    "saveDataErrorExecution": "all"
+  }
+}
