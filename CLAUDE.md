@@ -1707,11 +1707,10 @@ Pedido para `jca`: a principio de mes, las fechas fiscales del mes, iguales para
   `AVISO · Fechas del mes` corre cada día a las 10:00 y manda la fila de HOY a los contactos con
   «Cliente» marcado. Sin `revisado` no sale y la ejecución falla a la vista: se marca y se ejecuta a
   mano el mismo día. Un tenant sin filas no manda nada, así que no hay ajuste de encendido.
-- Tres plantillas, `aegora_fechas_mes_1/2/3`, según cuántas fechas lleve el mes (un parámetro de Meta
+- Tres plantillas, `aegora_calendario_mes_1/2/3`, según cuántas fechas lleve el mes (un parámetro de Meta
   no puede ir vacío ni tener saltos de línea). Categoría MARKETING: no hay gestión concreta.
-- **«BAJA AVISOS»** lo corta (`contacts.sin_avisos`): lo decide el adapter sin modelo de IA
-  (`WHATSAPP · Baja de avisos`), solo con esa frase exacta -- «baja» suelta en una gestoría es un
-  trabajador.
+- **Sin baja automática de momento** (decidido 27/dic/2026): si un cliente pide no recibirlo, el
+  negocio marca «Sin avisos mensuales» en su ficha (`contacts.sin_avisos`).
 - **Toda fecha fiscal se saca del Calendario del contribuyente de la AEAT**, nunca se deduce.
   Primera carga de 2027: `directus/seed/jca-avisos-2027.json`, sin revisar. Mayo, agosto, septiembre
   y noviembre no tienen fila: no hay plazo general para quien liquida por trimestres.

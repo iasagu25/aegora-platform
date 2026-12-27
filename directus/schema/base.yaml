@@ -11604,7 +11604,7 @@ fields:
       group: null
       hidden: false
       interface: boolean
-      note: 'No recibe el aviso mensual de fechas. Se marca solo si contesta BAJA AVISOS.'
+      note: 'No recibe el aviso mensual de fechas. Márcalo si el cliente pide que no se le mande.'
       options: null
       readonly: false
       required: false

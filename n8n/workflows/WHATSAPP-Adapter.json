@@ -1236,71 +1236,6 @@
         2900,
         320
       ]
-    },
-    {
-      "parameters": {
-        "conditions": {
-          "options": {
-            "caseSensitive": true,
-            "leftValue": "",
-            "typeValidation": "loose",
-            "version": 2
-          },
-          "combinator": "and",
-          "conditions": [
-            {
-              "id": "wa-baja-01-c",
-              "operator": {
-                "type": "boolean",
-                "operation": "true",
-                "singleValue": true
-              },
-              "leftValue": "={{ !$json._adjunto && String(($json.entry && $json.entry.message) || '').toLowerCase().replace(/[^a-z ]/g, '').replace(/\\s+/g, ' ').trim() === 'baja avisos' }}",
-              "rightValue": ""
-            }
-          ]
-        },
-        "looseTypeValidation": true,
-        "options": {}
-      },
-      "type": "n8n-nodes-base.if",
-      "typeVersion": 2.2,
-      "position": [
-        1900,
-        320
-      ],
-      "id": "wa-baja-01",
-      "name": "¿Baja de avisos?"
-    },
-    {
-      "parameters": {
-        "workflowId": {
-          "__rl": true,
-          "value": "aegoraWhatsappBajaAvisos",
-          "mode": "id"
-        },
-        "workflowInputs": {
-          "mappingMode": "defineBelow",
-          "value": {
-            "telefono": "={{ $json.from }}",
-            "texto": "={{ $json.entry.message }}",
-            "wamid": "={{ $json.wamid }}"
-          },
-          "matchingColumns": [],
-          "schema": [],
-          "attemptToConvertTypes": false,
-          "convertFieldsToString": true
-        },
-        "options": {}
-      },
-      "type": "n8n-nodes-base.executeWorkflow",
-      "typeVersion": 1.2,
-      "position": [
-        2020,
-        420
-      ],
-      "id": "wa-baja-02",
-      "name": "Execute · Baja de avisos"
     }
   ],
   "connections": {
@@ -1663,7 +1598,7 @@
         ],
         [
           {
-            "node": "¿Baja de avisos?",
+            "node": "HTTP · ¿Tanda de archivos abierta?",
             "type": "main",
             "index": 0
           }
@@ -1764,24 +1699,6 @@
         [
           {
             "node": "Execute · AGENT-Lucia-Entry",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "¿Baja de avisos?": {
-      "main": [
-        [
-          {
-            "node": "Execute · Baja de avisos",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "HTTP · ¿Tanda de archivos abierta?",
             "type": "main",
             "index": 0
           }
