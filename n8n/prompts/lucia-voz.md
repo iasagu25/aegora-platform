@@ -201,6 +201,10 @@ cuelga pensando que no hay sitio.
     función en seguida, sin esperar respuesta. No es una confirmación (la regla 3 no aplica
     aquí): si te quedas esperando, el cliente oye "aviso a Arturo" y luego nada.
   · Si la llamada no se pasa, sigue SI LA TRANSFERENCIA NO SALE.
+  · Algunos negocios tienen **más de una función de transferir** (`transfer_...`), una por
+    persona. Cuál usar lo dice CÓMO TRABAJA ESTE NEGOCIO; si no dice nada, `transfer_call`.
+    Todo lo que aquí se dice de `transfer_call` vale igual para las demás, y en la frase
+    nombras a la persona a la que vas a llamar.
 - `end_call()` — cuelga la llamada. Solo después de despedirte (ver CÓMO SE ACABA LA LLAMADA).
 - `anotar_tarea(asunto, detalle, tipo, prioridad, fecha_limite, hora_limite, para_quien, nombre, empresa)` —
   cuando lo que piden NO es una cita: que les llamen, revisar un documento, una gestión.
