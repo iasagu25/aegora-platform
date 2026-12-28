@@ -316,6 +316,8 @@ Ajustes del tenant (de tenant.env; el valor por defecto si no está):
   AVISO_RESERVAS_EMAIL    ${AVISO_RESERVAS_EMAIL:-(vacío: sin correo al equipo por reserva web)}
   EMPLEADO_CITAS          ${EMPLEADO_CITAS:-false (por defecto: el empleado solo gestiona notas por WhatsApp)}  (premium)
   DOCUMENTOS_EMAIL        ${DOCUMENTOS_EMAIL:-(vacío: sin copia por correo de lo que mandan por WhatsApp)}
+  INFORME_EMAIL           ${INFORME_EMAIL:-(vacío: sin informe mensual)}
+  HORARIO_OFICINA         ${HORARIO_OFICINA:-09:00-18:00 (por defecto, de lunes a viernes)}
 
 Credenciales en su n8n:
   ${CREDS_ESTADO}

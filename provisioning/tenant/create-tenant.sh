@@ -838,6 +838,10 @@ write_env "$TENANT_ENV" "DOCUMENTOS_EMAIL" ""
 # `EMPLEADO_CITAS`: paquete PREMIUM. Con `true`, los empleados ven, crean, mueven y cancelan
 # las citas de los clientes escribiendo desde su WhatsApp. Sin él, solo sus notas.
 write_env "$TENANT_ENV" "EMPLEADO_CITAS" "false"
+# `INFORME_EMAIL`: a quién se manda el informe mensual en PDF. Vacío = no se genera.
+# `HORARIO_OFICINA`: tramos de lunes a viernes, para contar lo que llega fuera de horario.
+write_env "$TENANT_ENV" "INFORME_EMAIL" ""
+write_env "$TENANT_ENV" "HORARIO_OFICINA" "09:00-18:00"
 
 write_env "$TENANT_ENV" "BASE_DOMAIN" "$BASE_DOMAIN"
 

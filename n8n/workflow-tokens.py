@@ -136,6 +136,12 @@ AJUSTES_TENANT = {
     # (`EMPLEADO · WhatsApp` -> `AGENT · Empleado`). Solo "true" lo enciende; sin él, el
     # empleado sigue teniendo sus notas, que van sin modelo de IA.
     "citas_empleado": ("__EMPLEADO_CITAS__", "EMPLEADO_CITAS", "false"),
+    # Informe mensual en PDF (`INFORME · Mensual`): a quién se manda. Vacío = no se genera.
+    # Los primeros meses, solo Aegora (equipo@aegora.es); después, también el cliente.
+    "informe_email": ("__INFORME_EMAIL__", "INFORME_EMAIL", ""),
+    # Horario de oficina para contar lo que llega «fuera de horario» en ese informe. Tramos
+    # separados por comas, de lunes a viernes: "08:00-14:00,16:00-19:00".
+    "horario_oficina": ("__HORARIO_OFICINA__", "HORARIO_OFICINA", "09:00-18:00"),
 }
 
 # Formas que delatan un secreto aunque el campo no esté en la lista de arriba.

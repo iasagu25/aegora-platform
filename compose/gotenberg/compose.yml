@@ -1,0 +1,43 @@
+# Servicio de PLATAFORMA, como Caddy y Postgres: uno para todos los tenants. Lo usa
+# `INFORME · Mensual` de cada n8n para convertir el informe en PDF. No guarda nada.
+name: aegora-gotenberg
+
+services:
+  gotenberg:
+    # Versión fijada a propósito. La variante de Chromium: no se convierte nada de Office.
+    image: gotenberg/gotenberg:9.17.1-chromium
+    container_name: aegora-gotenberg
+    restart: unless-stopped
+
+    # Solo convierte lo que se le sube: sin webhooks, sin descargar nada, sin JavaScript y sin
+    # salida a la red desde Chromium.
+    command:
+      - gotenberg
+      - --api-disable=webhook,download-from
+      - --chromium-disable-javascript=true
+      - --outbound-deny=all
+
+    # Sin puertos publicados. Va en la red del proxy porque es la que ya comparten los n8n de
+    # los tenants: así no hay que recrear ninguno.
+    networks:
+      - aegora_proxy
+
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:3000/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+    security_opt:
+      - no-new-privileges:true
+
+    # La VPS no tiene swap: un techo, como en los contenedores de los tenants.
+    mem_limit: 768m
+    memswap_limit: 768m
+    cpus: 1.0
+
+networks:
+  aegora_proxy:
+    external: true
+    name: aegora_proxy

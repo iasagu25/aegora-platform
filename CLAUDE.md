@@ -2578,6 +2578,26 @@ cuatro gráficas. Decisiones:
 - Los filtros de Directus solo saben `$NOW` con desplazamiento, no "el principio de hoy": por
   eso es "próximas citas" y no "citas de hoy".
 
+## Informe mensual en PDF para el cliente (28/dic/2026, en prueba en `dev`)
+Una página con lo que ha hecho Lucía en el mes. `INFORME · Mensual` (uno por tenant, lee solo
+lo suyo) corre el día 1 a las 8:00 (Madrid) con el mes anterior entero; ejecutado a mano desde
+el editor, con el mes en curso. Lo convierte en PDF `aegora-gotenberg`, servicio de plataforma
+(`compose/gotenberg/`, se levanta aparte), y lo manda la credencial `Gmail` del tenant.
+- **`INFORME_EMAIL`** en `tenant.env`: vacío = no se genera. **Decidido: los primeros meses
+  solo `equipo@aegora.es`**, que lo revisa y lo reenvía; al cliente directo, cuando las cifras
+  se den por buenas. **`HORARIO_OFICINA`** (`09:00-18:00` por defecto, tramos de lunes a
+  viernes): define «fuera de horario». Los festivos no se descuentan.
+- **Solo cifras**, ningún dato de los clientes del negocio.
+- Qué es cada cosa: una conversación escrita es un tramo de un hilo sin más de 12 h de hueco en
+  el que el cliente escribe y Lucía contesta; cada llamada es otra. Los hilos de empleados no
+  cuentan. Citas = `source = 'ai'`, como en Insights.
+- **El tiempo ahorrado es una estimación** y el pie dice cómo sale: 4 min por conversación
+  escrita sin intervención del equipo, 3 por cita reservada y los minutos de llamada.
+- Solo compara con el mes anterior si estaba entero. Un mes sin actividad no manda nada.
+- **El JSON es artefacto**: se edita `n8n/informe/*.js` (y `marca/`) y
+  `python3 n8n/informe/build.py --write`. Fuentes y logo viajan en hexadecimal dentro de un
+  Code node: en base64 un `/ops/` o un `EAA…` de azar harían fallar el export.
+
 ## Servicios, recursos, ubicaciones y calendarios los mantiene Aegora (25/nov/2026)
 El gestor deja de configurarlos: **solo lectura** sobre `services`, `resources`,
 `locations` y `calendars`, y **nada** sobre `service_resources`. No se le quita la
