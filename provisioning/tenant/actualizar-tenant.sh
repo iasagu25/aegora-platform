@@ -17,7 +17,8 @@
 #    4  esquema                  apply-schema --apply
 #    5  reinicio de Directus     caché de ESQUEMA: los configure-* hablan por la API
 #    6  vistas, ui, presets, español, rol gestor, rol n8n, insights
-#    7  reinicio de Directus     caché de PERMISOS
+#    7  (caché de PERMISOS)      la vacía el reinicio que hace configure-n8n-service, que va
+#                                después del último cambio de permisos; no hay otro
 #    8  booking                  la versión de release.env
 #    9  workflows                render COMPLETO, nunca --only
 #   10  plantillas de WhatsApp   solo si el tenant tiene WhatsApp; no para la cadena
@@ -376,10 +377,14 @@ fi
 paso "$AP" extensiones "${D}/configure-directus-extensions.sh" --tenant "$TENANT" --apply
 paso "$AP" esquema     "${D}/apply-schema.sh" --tenant "$TENANT" --apply
 paso "$AP" reinicio-directus reiniciar_y_esperar "$DIRECTUS_CONTAINER"
+# Cada reinicio de Directus son ~40 s. El rol del gestor no reinicia: lo hace justo después
+# rol-n8n, que sí lo necesita para verificar sus permisos, y detrás de él ya no cambia
+# ninguno. Si se añade un paso que escriba permisos por SQL, va ANTES de rol-n8n.
 for c in "${CONFIGURE[@]}"; do
-  paso "$AP" "${c%%:*}" "${c#*:}" --tenant "$TENANT" --apply
+  extra=()
+  [[ "${c%%:*}" == "rol-gestor" ]] && extra=(--sin-reinicio)
+  paso "$AP" "${c%%:*}" "${c#*:}" --tenant "$TENANT" --apply "${extra[@]}"
 done
-paso "$AP" reinicio-directus reiniciar_y_esperar "$DIRECTUS_CONTAINER"
 paso "$AP" booking   "${P}/deploy-booking.sh" --tenant "$TENANT" --apply
 paso "$AP" workflows "${RAIZ}/n8n/render-workflows.sh" --tenant "$TENANT" --apply
 if [[ "$TIENE_WHATSAPP" == true ]]; then

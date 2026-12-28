@@ -35,6 +35,7 @@ readonly POSTGRES_ADMIN_USER="postgres"
 
 TENANT=""
 APPLY=false
+REINICIAR=true
 
 log() { printf '[%s] %s\n' "$(date --iso-8601=seconds)" "$*"; }
 fail() { log "ERROR: $*" >&2; exit 1; }
@@ -43,10 +44,12 @@ fail() { log "ERROR: $*" >&2; exit 1; }
 usage() {
   cat <<'EOF'
 Uso:
-  configure-tenant-role.sh --tenant TENANT [--apply]
+  configure-tenant-role.sh --tenant TENANT [--apply] [--sin-reinicio]
 
 Sin --apply:  valida y muestra el plan.
 Con --apply:  crea/actualiza policy, permisos y role (como root).
+--sin-reinicio: no reinicia Directus al acabar. Solo si quien llama lo reinicia después
+                (actualizar-tenant.sh); sin reinicio los permisos quedan en caché.
 
 No crea usuarios: invita a la gente al rol desde la UI de Directus.
 EOF
@@ -56,6 +59,7 @@ while [[ $# -gt 0 ]]; do
   case "$1" in
     --tenant) [[ $# -ge 2 ]] || fail "Falta valor para --tenant."; TENANT="$2"; shift 2 ;;
     --apply)  APPLY=true; shift ;;
+    --sin-reinicio) REINICIAR=false; shift ;;
     --help|-h) usage; exit 0 ;;
     *) fail "Opción desconocida: $1" ;;
   esac
@@ -486,8 +490,10 @@ COMMIT;
 SQL
 
 log "Role y policy enlazados."
-log "Reiniciando ${DIRECTUS_CONTAINER} (Directus 12.2 cachea permisos)."
-reiniciar_y_esperar "$DIRECTUS_CONTAINER"
+if [[ "$REINICIAR" == true ]]; then
+  log "Reiniciando ${DIRECTUS_CONTAINER} (Directus 12.2 cachea permisos)."
+  reiniciar_y_esperar "$DIRECTUS_CONTAINER"
+fi
 
 cat <<EOF
 

@@ -217,6 +217,11 @@ if [[ "$APPLY" != true ]]; then
     log "PLAN: APPLY clonará ${BOOKING_REPO_URL} en ${BOOKING_SRC_DIR} y hará checkout '${REF}'."
   fi
 else
+  # El checkout es UNO para todos los tenants: dos actualizaciones en paralelo se pisarían
+  # el `git checkout` (o construirían la ref de la otra). Se suelta al acabar el build.
+  exec 8>/run/lock/aegora-booking-src.lock
+  flock -w 900 8 || fail "Otra ejecución tiene ocupado ${BOOKING_SRC_DIR} desde hace 15 min."
+  [[ -d "${BOOKING_SRC_DIR}/.git" ]] && HAS_CHECKOUT=true
   if [[ "$HAS_CHECKOUT" != true ]]; then
     install -d -m 755 "$(dirname "$BOOKING_SRC_DIR")"
     log "Clonando ${BOOKING_REPO_URL}"
@@ -287,6 +292,7 @@ docker build \
   --build-arg DATABASE_URL="postgres://build:build@127.0.0.1:5432/build" \
   -t "$BOOKING_IMAGE" \
   "$BOOKING_SRC_DIR"
+flock -u 8
 
 # =============================================================================
 # Render

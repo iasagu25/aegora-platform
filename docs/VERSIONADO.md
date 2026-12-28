@@ -156,7 +156,7 @@ provisioning/tenant/actualizar-tenant.sh --tenant X [--apply] [--permitir-borrad
 | 2 | `render-tenant-config.sh` | si hay diff, solo con `--recrear` (corta el servicio) |
 | 3 | extensiones | + reinicio |
 | 4 | `apply-schema --apply` | **reiniciar y esperar** (caché de esquema) |
-| 5 | `configure-*` | views, ui, spanish-ui, presets, tenant-role, n8n-service, insights; luego **reiniciar y esperar** (caché de permisos) |
+| 5 | `configure-*` | views, ui, spanish-ui, presets, tenant-role (sin reinicio propio), n8n-service (reinicia Directus: caché de permisos), insights |
 | 6 | `deploy-booking.sh` | con `BOOKING_REF` del release |
 | 7 | `render-workflows.sh` completo | **nunca `--only`** |
 | 8 | `whatsapp-templates.sh` | solo crea las que falten; dice cuáles quedan PENDING |
