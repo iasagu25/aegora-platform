@@ -1,9 +1,9 @@
 {
   "_nota": [
-    "Avisos mensuales de fechas clave de 2027 (jca). Fechas sacadas del Calendario del contribuyente 2027",
-    "de la Agencia Tributaria (https://sede.agenciatributaria.gob.es/Sede/ayuda/calendario-contribuyente/calendario-contribuyente-2027), leído el 27/dic/2026. Sin revisar (revisado=false): nada sale hasta que",
-    "alguien las compruebe y marque. Solo primera carga: después se mantienen en el panel. Mayo, agosto, septiembre",
-    "y noviembre no tienen fila: no hay un plazo general para autónomos y pymes que liquidan por trimestres."
+    "Avisos mensuales de fechas clave de 2027 (jca). Texto revisado por jca (28/dic/2026) y fechas contrastadas con el",
+    "Calendario del contribuyente 2027 de la Agencia Tributaria (julio: 20, y 15 con domiciliación). Sin revisar",
+    "(revisado=false): nada sale hasta que alguien marque la fila. Solo primera carga: después se mantienen en el panel.",
+    "Marzo, agosto, septiembre y noviembre no tienen fila a propósito."
   ],
   "avisos_mensuales": [
     {
@@ -18,47 +18,46 @@
       "fecha_envio": "2027-02-01",
       "mes": "febrero",
       "revisado": false,
-      "hito_1": "Hasta el 1 de marzo: declaración anual de operaciones con terceros de 2026"
-    },
-    {
-      "fecha_envio": "2027-03-01",
-      "mes": "marzo",
-      "revisado": false,
-      "hito_1": "Hasta el 31 de marzo: declaración de bienes en el extranjero de 2026, si te afecta"
+      "hito_1": "Hasta el 1 de marzo: declaración anual de operaciones con terceros de 2026, modelo 347"
     },
     {
       "fecha_envio": "2027-04-01",
       "mes": "abril",
       "revisado": false,
-      "hito_1": "Hasta el 20 de abril: retenciones, IVA e IRPF del 1.º trimestre; con domiciliación, hasta el 15",
-      "hito_2": "Sociedades: pago fraccionado hasta el 20 de abril; con domiciliación, hasta el 15",
-      "hito_3": "Desde el 6 de abril hasta el 30 de junio: Renta y Patrimonio 2026"
+      "hito_1": "Hasta el 20 de abril: IVA e IRPF del 1.er trimestre; con domiciliación, hasta el 15"
+    },
+    {
+      "fecha_envio": "2027-05-03",
+      "mes": "mayo",
+      "revisado": false,
+      "es_recordatorio": true,
+      "hito_1": "el plazo de RENTA del año 26 iniciado en abril finaliza el 30 de junio"
     },
     {
       "fecha_envio": "2027-06-01",
       "mes": "junio",
       "revisado": false,
-      "hito_1": "Hasta el 30 de junio: Renta y Patrimonio 2026; a ingresar con domiciliación, hasta el 25"
+      "es_recordatorio": true,
+      "hito_1": "el plazo de RENTA del año 26 iniciado en abril finaliza el 30 de junio"
     },
     {
       "fecha_envio": "2027-07-01",
       "mes": "julio",
       "revisado": false,
       "hito_1": "Hasta el 20 de julio: retenciones, IVA e IRPF del 2.º trimestre; con domiciliación, hasta el 15",
-      "hito_2": "Impuesto sobre Sociedades hasta el 26 de julio, si tu ejercicio es el año natural; con domiciliación, hasta el 21"
+      "hito_2": "En caso de trabajar con una Sociedad, el Impuesto sobre Sociedades 2026 hasta el 26 de julio, con domiciliación hasta el 21"
     },
     {
       "fecha_envio": "2027-10-01",
       "mes": "octubre",
       "revisado": false,
-      "hito_1": "Hasta el 20 de octubre: retenciones, IVA e IRPF del 3.º trimestre; con domiciliación, hasta el 15",
-      "hito_2": "Sociedades: pago fraccionado hasta el 20 de octubre; con domiciliación, hasta el 15"
+      "hito_1": "Hasta el 20 de octubre: IVA e IRPF del 3.er trimestre; con domiciliación, hasta el 15"
     },
     {
       "fecha_envio": "2027-12-01",
       "mes": "diciembre",
       "revisado": false,
-      "hito_1": "Sociedades: pago fraccionado hasta el 20 de diciembre; con domiciliación, hasta el 15"
+      "hito_1": "Hasta el 20 de diciembre: declaración pago a cuenta impuesto sociedades, con domiciliación hasta el 15"
     }
   ]
 }

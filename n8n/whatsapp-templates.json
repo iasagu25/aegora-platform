@@ -465,6 +465,122 @@
           }
         ]
       }
+    },
+    {
+      "cuando": "Fechas clave (1) de un mes con liquidación trimestral (enero, abril, julio, octubre). Lo manda AVISO · Fechas del mes. MARKETING.",
+      "variables": [
+        "nombre del cliente",
+        "mes",
+        "fecha clave 1"
+      ],
+      "meta": {
+        "name": "aegora_calendario_trimestre_1",
+        "language": "es",
+        "category": "MARKETING",
+        "components": [
+          {
+            "type": "BODY",
+            "text": "Hola {{1}}, para liquidación del trimestre, estas son las fechas clave de {{2}}:\n\n• {{3}}\n\nSi necesitas preparar documentación o tienes dudas, responde a este mensaje y te ayudamos.",
+            "example": {
+              "body_text": [
+                [
+                  "María",
+                  "enero",
+                  "Hasta el 20 de enero: retenciones del 4.º trimestre"
+                ]
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "cuando": "Fechas clave (2) de un mes con liquidación trimestral (enero, abril, julio, octubre). Lo manda AVISO · Fechas del mes. MARKETING.",
+      "variables": [
+        "nombre del cliente",
+        "mes",
+        "fecha clave 1",
+        "fecha clave 2"
+      ],
+      "meta": {
+        "name": "aegora_calendario_trimestre_2",
+        "language": "es",
+        "category": "MARKETING",
+        "components": [
+          {
+            "type": "BODY",
+            "text": "Hola {{1}}, para liquidación del trimestre, estas son las fechas clave de {{2}}:\n\n• {{3}}\n• {{4}}\n\nSi necesitas preparar documentación o tienes dudas, responde a este mensaje y te ayudamos.",
+            "example": {
+              "body_text": [
+                [
+                  "María",
+                  "enero",
+                  "Hasta el 20 de enero: retenciones del 4.º trimestre",
+                  "Hasta el 1 de febrero: IVA e IRPF del 4.º trimestre"
+                ]
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "cuando": "Fechas clave (3) de un mes con liquidación trimestral (enero, abril, julio, octubre). Lo manda AVISO · Fechas del mes. MARKETING.",
+      "variables": [
+        "nombre del cliente",
+        "mes",
+        "fecha clave 1",
+        "fecha clave 2",
+        "fecha clave 3"
+      ],
+      "meta": {
+        "name": "aegora_calendario_trimestre_3",
+        "language": "es",
+        "category": "MARKETING",
+        "components": [
+          {
+            "type": "BODY",
+            "text": "Hola {{1}}, para liquidación del trimestre, estas son las fechas clave de {{2}}:\n\n• {{3}}\n• {{4}}\n• {{5}}\n\nSi necesitas preparar documentación o tienes dudas, responde a este mensaje y te ayudamos.",
+            "example": {
+              "body_text": [
+                [
+                  "María",
+                  "enero",
+                  "Hasta el 20 de enero: retenciones del 4.º trimestre",
+                  "Hasta el 1 de febrero: IVA e IRPF del 4.º trimestre",
+                  "Hasta el 1 de febrero: resúmenes anuales"
+                ]
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "cuando": "Recordatorio de un plazo en una frase suelta (mayo y junio: Renta). Lo manda AVISO · Fechas del mes cuando la fila tiene «Es un recordatorio». MARKETING.",
+      "variables": [
+        "nombre del cliente",
+        "frase del recordatorio, sin punto final"
+      ],
+      "meta": {
+        "name": "aegora_calendario_recordatorio",
+        "language": "es",
+        "category": "MARKETING",
+        "components": [
+          {
+            "type": "BODY",
+            "text": "Hola {{1}}, recordamos que {{2}}.\n\nSi necesitas preparar documentación o tienes dudas, responde a este mensaje y te ayudamos.",
+            "example": {
+              "body_text": [
+                [
+                  "María",
+                  "el plazo de la Renta iniciado en abril finaliza el 30 de junio"
+                ]
+              ]
+            }
+          }
+        ]
+      }
     }
   ],
   "_retiradas": [

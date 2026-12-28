@@ -333,6 +333,7 @@ const ordenDeCampos = {
   avisos_mensuales: [
     ['fecha_envio', 'half'],
     ['mes', 'half'],
+    ['es_recordatorio', 'half'],
     ['hito_1', 'full'],
     ['hito_2', 'full'],
     ['hito_3', 'full'],

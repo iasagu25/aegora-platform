@@ -1707,13 +1707,17 @@ Pedido para `jca`: a principio de mes, las fechas fiscales del mes, iguales para
   `AVISO · Fechas del mes` corre cada día a las 10:00 y manda la fila de HOY a los contactos con
   «Cliente» marcado. Sin `revisado` no sale y la ejecución falla a la vista: se marca y se ejecuta a
   mano el mismo día. Un tenant sin filas no manda nada, así que no hay ajuste de encendido.
-- Tres plantillas, `aegora_calendario_mes_1/2/3`, según cuántas fechas lleve el mes (un parámetro de Meta
-  no puede ir vacío ni tener saltos de línea). Categoría MARKETING: no hay gestión concreta.
+- Plantillas MARKETING (un parámetro de Meta no puede ir vacío ni tener saltos de línea):
+  `aegora_calendario_mes_1/2/3` según cuántas fechas lleve el mes;
+  `aegora_calendario_trimestre_1/2/3` en enero, abril, julio y octubre (lo decide el workflow por el
+  mes), que dicen además «para liquidación del trimestre»; y `aegora_calendario_recordatorio` para una
+  frase suelta (`es_recordatorio`, la frase va en `hito_1`; mayo y junio, la Renta). Los textos son los
+  que pidió `jca`.
 - **Sin baja automática de momento** (decidido 27/dic/2026): si un cliente pide no recibirlo, el
   negocio marca «Sin avisos mensuales» en su ficha (`contacts.sin_avisos`).
 - **Toda fecha fiscal se saca del Calendario del contribuyente de la AEAT**, nunca se deduce.
-  Primera carga de 2027: `directus/seed/jca-avisos-2027.json`, sin revisar. Mayo, agosto, septiembre
-  y noviembre no tienen fila: no hay plazo general para quien liquida por trimestres.
+  Primera carga de 2027: `directus/seed/jca-avisos-2027.json`, sin revisar. Marzo, agosto, septiembre
+  y noviembre no tienen fila, a propósito (`jca`).
 
 ### Recordatorio de la víspera (11/nov/2026, en prueba en `dev`)
 `RECORDATORIO · Citas de mañana` manda cada día a las 10:00 (Madrid) la plantilla

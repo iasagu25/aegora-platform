@@ -526,6 +526,7 @@ const fieldTranslations = {
     hito_1: 'Fecha clave 1',
     hito_2: 'Fecha clave 2',
     hito_3: 'Fecha clave 3',
+    es_recordatorio: 'Es un recordatorio',
     revisado: 'Revisado',
     created_at: 'Creado el',
   },
